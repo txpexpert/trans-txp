@@ -84,6 +84,68 @@ export const versSources = (ps: Passage[]): Source[] => ps.map(p => ({
   extrait: p.texte.replace(/\s+/g, ' ').slice(0, 160) + (p.texte.length > 160 ? '…' : ''),
 }))
 
+// ── Présentation des sources (28/11/2026) ───────────────────────────────────
+//   • Réponse rapide : une seule source affichée, la plus importante.
+//   • Recherche et dissertation : 4 à 5 sources principales, puis
+//     « Pour approfondir davantage, consulter : » et 1 ou 2 sources supplémentaires.
+const NUM = /\[(\d{1,2})\]/g
+const nettoyer = (t: string) => t.replace(/(\[\d+\])\1+/g, '$1').replace(/[ \t]+([.,;:!?)])/g, '$1').replace(/[ \t]{2,}/g, ' ')
+function compter(texte: string, max: number) {
+  const compte = new Map<number, number>(), ordre: number[] = []
+  for (const m of Array.from(texte.matchAll(NUM))) {
+    const n = Number(m[1]); if (n < 1 || n > max) continue
+    if (!compte.has(n)) ordre.push(n)
+    compte.set(n, (compte.get(n) || 0) + 1)
+  }
+  return { compte, ordre }
+}
+
+/** Réponse rapide : ne garde que la source la plus citée (à égalité, la première citée), renumérotée [1]. */
+export function uneSource(reponse: string, passages: Passage[]): { reponse: string; passages: Passage[] } {
+  if (!passages.length) return { reponse, passages }
+  const { compte, ordre } = compter(reponse, passages.length)
+  const n = ordre.length ? ordre.reduce((a, b) => (compte.get(b)! > compte.get(a)! ? b : a)) : 1
+  return { reponse: nettoyer(reponse.replace(NUM, (m, k) => (Number(k) === n ? '[1]' : ''))), passages: [passages[n - 1]] }
+}
+
+/** Dissertation : section « Sources » ramenée à 4–5 sources principales + 1 ou 2 « pour approfondir »,
+ *  renvois renumérotés ; renvoie aussi les passages réordonnés (ceux de la section d'abord). */
+export function normaliserEtude(texte: string, passages: Passage[]): { texte: string; ordre: Passage[] } {
+  const lignes = texte.split('\n')
+  const iS = lignes.findIndex(l => /^##\s+sources\s*:?\s*$/i.test(l.trim()))
+  const corps = (iS >= 0 ? lignes.slice(0, iS) : lignes).join('\n')
+  const libelles = new Map<number, string>(), princ: number[] = [], compl: number[] = [], fin: string[] = []
+  let enCompl = false
+  for (const l0 of iS >= 0 ? lignes.slice(iS + 1) : []) {
+    const l = l0.trim(); if (!l) continue
+    if (/^pour approfondir/i.test(l)) { enCompl = true; continue }
+    const m = l.match(/^[-–•]?\s*\[(\d{1,2})\]\s*(.*)$/)
+    if (m) {
+      const n = Number(m[1])
+      if (n >= 1 && n <= passages.length && !princ.includes(n) && !compl.includes(n)) { (enCompl ? compl : princ).push(n); libelles.set(n, m[2].trim()) }
+      continue
+    }
+    fin.push(l)
+  }
+  const { compte } = compter(corps, passages.length)
+  const poids = (a: number, b: number) => (compte.get(b) || 0) - (compte.get(a) || 0) || a - b
+  let p = princ.length ? princ : Array.from(compte.keys()).sort(poids)
+  if (!p.length) return { texte, ordre: passages }           // textes insuffisants : rien à réorganiser
+  if (p.length > 5) { const g = new Set([...p].sort(poids).slice(0, 5)); p = p.filter(n => g.has(n)) }
+  let c = compl.filter(n => !p.includes(n)).slice(0, 2)
+  if (!c.length) c = Array.from(compte.keys()).filter(n => !p.includes(n)).sort(poids).slice(0, 2)
+  if (!c.length) c = passages.map((_, i) => i + 1).filter(n => !p.includes(n)).slice(0, 2)
+  const num = new Map<number, number>();[...p, ...c].forEach((n, i) => num.set(n, i + 1))
+  const ligne = (n: number) => `- [${num.get(n)}] ${libelles.get(n) || passages[n - 1].titre}`
+  const sortie = [
+    nettoyer(corps.replace(NUM, (m, k) => (num.has(Number(k)) ? `[${num.get(Number(k))}]` : ''))).replace(/\s+$/, ''),
+    '', '## Sources', ...p.map(ligne),
+    ...(c.length ? ['', 'Pour approfondir davantage, consulter :', ...c.map(ligne)] : []),
+    ...(fin.length ? ['', ...fin] : []),
+  ].join('\n')
+  return { texte: sortie, ordre: [...p, ...c].map(n => passages[n - 1]).concat(passages.filter((_, i) => !num.has(i + 1))) }
+}
+
 export const contexteDe = (ps: Passage[], max = 4000) =>
   ps.map((p, i) => `<passage n="${i + 1}" titre="${p.titre.replace(/"/g, "'")}">\n${p.texte.slice(0, max)}\n</passage>`).join('\n')
 
@@ -109,14 +171,15 @@ Règles :
 - Cite tes sources en fin de phrase par leur numéro entre crochets, par exemple [1] ou [2][3].
 - Réponds dans la langue de la question (français par défaut), de façon précise et professionnelle.
 - Texte brut uniquement : paragraphes séparés par un retour à la ligne, listes avec « - » en début de ligne. Pas de titres, pas de gras, pas de tableau.
-- 400 mots au maximum ; appuie la réponse sur 3 à 4 sources parmi les passages fournis.
+- 400 mots au maximum ; appuie la réponse d'abord sur le texte le plus pertinent parmi les passages fournis (une seule source sera affichée au lecteur), les autres seulement en complément.
 - Ne mentionne jamais « passages », « RAG », « IA » ni ton fonctionnement : parle des « textes ».
 - Termine, si utile, par un rappel que la réponse ne remplace pas la lecture des textes officiels ni l'avis d'un expert sur un cas particulier.`
 
 export async function reponseRapide(question: string) {
   const passages = await rechercher(question, 5)
-  const reponse = await claude(SYSTEME_RAPIDE, `${contexteDe(passages) || '(aucun texte trouvé)'}\n\nQuestion : ${question}`, 1200)
-  return { reponse, sources: versSources(passages) }
+  const brut = await claude(SYSTEME_RAPIDE, `${contexteDe(passages) || '(aucun texte trouvé)'}\n\nQuestion : ${question}`, 1200)
+  const r = uneSource(brut, passages)   // une seule source affichée : la plus importante
+  return { reponse: r.reponse, sources: versSources(r.passages) }
 }
 
 // ── Recherche et dissertation ───────────────────────────────────────────────
@@ -153,13 +216,15 @@ Annonce du plan : <une phrase>
 ## Avis et solutions proposées
 Avis argumenté, points de vigilance, solutions pratiques et démarches recommandées, chacun rattaché aux textes qui le justifient.
 ## Sources
-Une ligne par source utilisée : - [n] <intitulé et référence exacte du texte (code, article, circulaire, date) telle qu'elle figure dans les textes fournis>
+Les 4 à 5 textes les plus importants, un par ligne : - [n] <intitulé et référence exacte du texte (code, article, circulaire, date) telle qu'elle figure dans les textes fournis>
+Pour approfondir davantage, consulter :
+Une ou deux sources supplémentaires parmi les textes fournis, utiles pour aller plus loin, même forme : - [n] <intitulé et référence>
 
 Règles :
 - Traite complètement chaque aspect couvert par les textes fournis, sans délayer.
 - Chaque affirmation de fond (règle, taux, délai, seuil, autorité, sanction, article) est suivie de sa source entre crochets : [1], [2][5].
 - N'utilise AUCUNE connaissance extérieure aux textes fournis. N'invente aucun article, circulaire, taux, montant ni délai. Si un aspect n'est pas couvert, écris-le (« les textes consultés ne précisent pas… »).
-- Dans « Sources », ne liste que les textes réellement cités.
+- Dans le corps de l'étude, ne cite que les 4 à 5 textes les plus importants (5 numéros différents au plus) ; ce sont eux, et eux seuls, qui figurent avant « Pour approfondir davantage, consulter : ».
 - Si les textes fournis sont manifestement insuffisants, rédige une introduction courte expliquant ce qui manque, puis « Sources », et arrête-toi.
 - Langue de la question (français par défaut), style juridique clair, paragraphes séparés par une ligne vide ; pas de gras, pas de tableau.
 - Ne mentionne jamais « passages », « RAG », « IA » ni ton fonctionnement : parle des « textes ».
@@ -180,8 +245,9 @@ export async function genererBrouillon(id: string, base: string) {
   if (!d) return
   try {
     const r = await dissertation(d.question)
+    const e = normaliserEtude(r.reponse, r.passages)   // 4–5 sources + « Pour approfondir davantage »
     await db.from('recherches_expertes').update({
-      statut: 'a_valider', brouillon: r.reponse, sources: versSources(r.passages), recherches: r.requetes,
+      statut: 'a_valider', brouillon: e.texte, sources: versSources(e.ordre), recherches: r.requetes,
       erreur: null, genere_at: new Date().toISOString(),
     }).eq('id', id)
     const alerte = env('BILLING_ADMIN_EMAIL')

@@ -50,7 +50,7 @@ export function ListeSources({ sources }: { sources: Source[] }) {
   if (!sources?.length) return null
   return (
     <div style={{ marginTop: '1rem', paddingTop: '.9rem', borderTop: '.5px solid var(--border)' }}>
-      <span style={S.label}>Sources vérifiées</span>
+      <span style={S.label}>{sources.length === 1 ? 'Source vérifiée' : 'Sources vérifiées'}</span>
       <ol style={{ margin: 0, paddingLeft: '1.2rem', display: 'grid', gap: '.45rem' }}>
         {sources.map((s, i) => (
           <li key={i} style={{ fontSize: 12.5, color: 'var(--inks)' }}>

@@ -19,6 +19,7 @@ function Etude({ texte }: { texte: string }) {
         const h = l.match(/^(#{1,3})\s+(.*)$/)
         const parts = (h ? h[2] : l).split(/(\[\d+\])/g).map((p, j) => (/^\[\d+\]$/.test(p) ? <sup key={j} style={{ color: '#B8922A', fontWeight: 600 }}>{p}</sup> : p))
         if (h) return <h4 key={i} style={{ margin: '18px 0 6px', fontSize: h[1].length === 1 ? 21 : h[1].length === 2 ? 17.5 : 15.5 }}>{parts}</h4>
+        if (/^pour approfondir/i.test(l.trim())) return <p key={i} style={{ margin: '14px 0 6px', fontWeight: 600 }}>{parts}</p>
         return <p key={i} style={{ margin: '0 0 10px' }}>{parts}</p>
       })}
     </div>

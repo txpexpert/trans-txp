@@ -1,14 +1,15 @@
 // components/IxpAssistant.tsx — espace de requêtes IXP-Assistant (LLM + RAG), avec dictée et lecture vocale.
 // Reprend la logique de l'ancien accueil :
 //   - session : GET /api/auth/me (le verrou réel reste côté serveur, dans chat-homepage.ts)
-//   - question : POST /api/chat-homepage { message } -> { answer, sources, action }
+//   - question : POST /api/recherche { question, mode: 'rapide' } -> { reponse, sources, liens }
+//     (même moteur et même présentation que la « Réponse rapide » de la page Expertise :
+//     synthèse sourcée, une seule source affichée, renvoi vers la page Expertise — 28/11/2026)
 //   - voix : dictée Web Speech API (fr-FR) ; lecture POST /api/voice/synthesize { text } -> audio
 import { useEffect, useRef, useState } from 'react'
-import TexteLiens from './TexteLiens'
 import Link from 'next/link'
+import { TexteSource, ListeSources } from './AssistantRecherche'
 
-type Source = { titre: string; numero?: string }
-type Action = { type: 'page' | 'contact'; label: string; url: string } | null
+type Source = { titre: string; lien?: string; extrait: string }
 
 export default function IxpAssistant() {
   const [question, setQuestion] = useState('')
@@ -17,7 +18,6 @@ export default function IxpAssistant() {
   const [loading, setLoading] = useState(false)
   const [answer, setAnswer] = useState('')
   const [sources, setSources] = useState<Source[]>([])
-  const [action, setAction] = useState<Action>(null)
   const [liens, setLiens] = useState<Record<string, string>>({})
   const [locked, setLocked] = useState(false)
   const [listening, setListening] = useState(false)
@@ -53,7 +53,7 @@ export default function IxpAssistant() {
   }
 
   const showLocked = () => {
-    setLocked(true); setAnswer(''); setSources([]); setAction(null)
+    setLocked(true); setAnswer(''); setSources([])
     setStatus('Cette fonctionnalité est réservée aux abonnés.')
   }
 
@@ -61,17 +61,17 @@ export default function IxpAssistant() {
     const q = question.trim()
     if (!q) { inputRef.current?.focus(); return }
     if (authorized === false) { showLocked(); return }
-    stopAudio(); setLoading(true); setStatus(''); setLocked(false); setAnswer(''); setAction(null)
+    if (q.length < 10) { setStatus('Formulez votre question en une phrase au moins.'); inputRef.current?.focus(); return }
+    stopAudio(); setLoading(true); setStatus(''); setLocked(false); setAnswer('')
     try {
-      const res = await fetch('/api/chat-homepage', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: q }) })
+      const res = await fetch('/api/recherche', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question: q, mode: 'rapide' }) })
       if (res.status === 401 || res.status === 403) { showLocked(); return }
+      const data = await res.json().catch(() => ({}))
+      if (res.status === 400 || res.status === 429) { setStatus(data.error || 'Question non traitée.'); return }
       if (!res.ok) throw new Error('indisponible')
-      const data = await res.json()
-      setAnswer(data.answer || 'Réponse indisponible pour le moment.')
-      setSources(Array.isArray(data.sources) ? data.sources : [])
+      setAnswer(data.reponse || 'Réponse indisponible pour le moment.')
+      setSources(Array.isArray(data.sources) ? data.sources.slice(0, 1) : [])
       setLiens(data.liens && typeof data.liens === 'object' ? data.liens : {})
-      const a = data.action
-      setAction(a && typeof a.url === 'string' && a.url.charAt(0) === '/' ? a : null)
     } catch {
       setAnswer('IXP-Assistant n’a pas pu répondre pour le moment. Réessayez dans un instant.')
     } finally {
@@ -80,7 +80,7 @@ export default function IxpAssistant() {
   }
 
   const listen = async () => {
-    const text = [answer, sources.length ? 'Sources : ' + sources.map(s => s.titre).join(', ') : ''].join('. ').trim()
+    const text = [answer.replace(/\[\d+\]/g, ''), sources.length ? 'Source : ' + sources.map(s => s.titre).join(', ') : ''].join('. ').trim()
     if (!text) return
     stopAudio(); setAudioState('loading')
     try {
@@ -95,7 +95,7 @@ export default function IxpAssistant() {
     }
   }
 
-  const reset = () => { stopAudio(); setQuestion(''); setAnswer(''); setSources([]); setAction(null); setStatus(''); setLocked(false); inputRef.current?.focus() }
+  const reset = () => { stopAudio(); setQuestion(''); setAnswer(''); setSources([]); setStatus(''); setLocked(false); inputRef.current?.focus() }
 
   return (
     <section className="x-assist" id="assistant" aria-labelledby="assist-title" data-assistant>
@@ -129,12 +129,10 @@ export default function IxpAssistant() {
         )}
         {answer && (
           <div className="x-assist-answer">
-            <div className="x-mono" style={{ marginBottom: 8 }}>IXP-ASSISTANT</div>
-            <p style={{ whiteSpace: 'pre-wrap' }}><TexteLiens texte={answer} liens={liens} /></p>
-            {sources.length > 0 && <p className="x-assist-src">Sources : {sources.map((s, i) => (
-              <span key={i}>{i > 0 && ' · '}{s.titre}{s.numero && <> (n° {liens[s.numero] ? <a href={liens[s.numero]} style={{ textDecoration: 'underline' }}>{s.numero}</a> : s.numero})</>}</span>
-            ))}</p>}
-            {action && <p><Link href={action.url} className="x-assist-link">{action.type === 'contact' ? '✉ ' : '→ '}{action.label}</Link></p>}
+            <div className="x-mono" style={{ marginBottom: 8 }}>IXP-ASSISTANT · RÉPONSE RAPIDE</div>
+            <TexteSource texte={answer} liens={liens} />
+            <ListeSources sources={sources} />
+            <p style={{ marginTop: 12 }}>Pour une réponse plus approfondie, veuillez consulter la rubrique de la <Link href="/expertise#conseil" className="x-assist-link">page Expertise →</Link></p>
             <div className="x-assist-acts">
               {audioState === 'playing'
                 ? <button type="button" className="x-btn x-btn-line" onClick={stopAudio}>⏹ Arrêter</button>
