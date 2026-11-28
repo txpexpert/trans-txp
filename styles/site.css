@@ -296,6 +296,11 @@
 .xs .x-assist-go:hover{background:var(--x-navy2)}
 .x-assist-hint{margin-top:10px;font-size:13.5px;color:#3C4C6B}
 .x-assist-hint a{text-decoration:underline}
+.x-assist-hint-top{margin:0 0 10px;padding:10px 14px;background:#fff;border:1px solid #C9D6EE;border-left:3px solid var(--x-navy);border-radius:10px}
+.x-assist-ex{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.x-assist-chip{font:inherit;font-size:13px;padding:6px 12px;border:1px solid #BFCDE8;border-radius:999px;background:#fff;color:var(--x-navy);cursor:pointer}
+.x-assist-chip:hover{border-color:var(--x-navy)}
+.x-assist-below .x-assist{margin:52px 0 0}
 .x-assist-status{min-height:18px;margin-top:6px;font-size:13px;color:var(--x-navy)}
 .x-assist-answer{margin-top:10px;background:#fff;border:1px solid #C9D6EE;border-radius:14px;padding:16px 18px}
 .x-assist-answer p{margin:0 0 10px;font-size:15px}

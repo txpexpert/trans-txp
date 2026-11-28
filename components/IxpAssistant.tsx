@@ -11,6 +11,13 @@ import { TexteSource, ListeSources } from './AssistantRecherche'
 
 type Source = { titre: string; lien?: string; extrait: string }
 
+// Exemples courts proposés sous la zone de saisie : un clic remplit la question.
+const EXEMPLES = [
+  'Documents pour une admission temporaire ?',
+  'Payer un fournisseur en devises',
+  'Quelle preuve d’origine UE ?',
+]
+
 export default function IxpAssistant() {
   const [question, setQuestion] = useState('')
   const [authorized, setAuthorized] = useState<boolean | undefined>(undefined)
@@ -102,9 +109,12 @@ export default function IxpAssistant() {
       <div className="x-assist-intro">
         <div className="x-eyebrow x-eyebrow-strong">IXP-Assistant · Votre IA experte</div>
         <h2 id="assist-title" className="x-assist-title">Une question précise ?</h2>
-        <p>IXP-Assistant, l’assistant IA d’Import-eXPert, répond en citant la circulaire, l’article ou l’accord exact, pour ceux qui savent déjà ce qu’ils cherchent.</p>
+        <p>L’assistant répond à partir des textes officiels et cite ses sources, pour que vous puissiez vérifier.</p>
       </div>
       <div className="x-assist-box">
+        {authorized !== true && !answer && (
+          <div className="x-assist-hint x-assist-hint-top" data-assist-hint>🔒 Un compte gratuit est nécessaire pour poser une question. <Link href="/auth/login">Se connecter</Link> · <Link href="/auth/register">essai gratuit de 14 jours</Link></div>
+        )}
         <div className="x-assist-row">
           <input ref={inputRef} className="x-assist-input" data-assist-input value={question} onChange={e => setQuestion(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter') submit() }} placeholder="Ex. : quels documents pour une admission temporaire ?"
@@ -117,9 +127,11 @@ export default function IxpAssistant() {
             {loading ? 'Recherche…' : 'Soumettre →'}
           </button>
         </div>
-        {authorized !== true && !answer && (
-          <div className="x-assist-hint" data-assist-hint>🔒 <Link href="/auth/login">Connectez-vous</Link> pour interroger IXP-Assistant · <Link href="/auth/register">essai gratuit de 14 jours</Link></div>
-        )}
+        <div className="x-assist-ex" aria-label="Exemples de questions">
+          {EXEMPLES.map(ex => (
+            <button type="button" key={ex} className="x-assist-chip" onClick={() => { setQuestion(ex); inputRef.current?.focus() }}>{ex}</button>
+          ))}
+        </div>
         <div className="x-assist-status" data-assist-status aria-live="polite">{loading ? 'Recherche dans la base documentaire…' : status}</div>
         {locked && (
           <div className="x-assist-answer">

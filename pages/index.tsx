@@ -5,7 +5,6 @@ import Link from 'next/link'
 import { useRouter } from 'next/router'
 import SiteShell from '../components/SiteShell'
 import IxpAssistant from '../components/IxpAssistant'
-import IxpIntro from '../components/IxpIntro'
 import IxpTicker from '../components/IxpTicker'
 import IxpLogo from '../components/IxpLogo'
 import { PROFILS, espaceBySlug } from '../lib/suite'
@@ -71,12 +70,10 @@ export default function Accueil({ variante = 'A' }: { variante?: Variante }) {
     <SiteShell title="IXP-Import-eXPert : conformité et optimisation des opérations d’importation"
       description="Qualifiez, chiffrez et sécurisez chaque importation avant d’initier vos opérations : produit, achat, classement SH, origine, coût rendu, logistique, change et conformité.">
 
-      <IxpIntro />
       <IxpTicker />
 
       {/* ── HERO ── */}
       <section className="x-hero">
-        <div className="x-wrap"><IxpAssistant /></div>
         <div className="x-wrap x-hero-grid">
           <div>
             <div className="x-eyebrow">Conformité import · Maroc</div>
@@ -129,6 +126,8 @@ export default function Accueil({ variante = 'A' }: { variante?: Variante }) {
             <div className="x-dossier-ft">Chaque étape lit et enrichit le même dossier : rien n’est ressaisi.</div>
           </aside>
         </div>
+        {/* IXP-Assistant : placé sous le dossier d'opération (présentation des étapes) */}
+        <div className="x-wrap x-assist-below"><IxpAssistant /></div>
       </section>
 
       {/* ── DOULEURS CACHÉES ── */}
