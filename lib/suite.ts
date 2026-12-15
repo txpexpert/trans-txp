@@ -113,6 +113,7 @@ export const ESPACES: Espace[] = [
     transmet: 'Sources citées dans chaque espace',
     tools: [
       { label: 'Textes officiels', path: '/espaces/bibliotheque/textes', desc: 'Texte complet d’une circulaire par numéro ou par titre (texte réservé aux abonnés)', tier: 'decouverte' },
+      { label: 'Tarif & SH', path: '/espaces/bibliotheque/tarif-sh', desc: 'Selon les notes explicatives de Bruxelles et les avis de l’OMD : note de chaque position SH et décisions de classement internationales', tier: 'decouverte' },
       { label: 'Questions / réponses utiles', path: '/modules/faq', desc: '173 questions, réponses sourcées', tier: 'decouverte' },
       { label: 'Lexique des termes Import', path: '/modules/glossaire-douanier', desc: 'Recueil global de terminologies d’import (1 081 termes)', tier: 'decouverte' },
       { label: 'Global MondoScope', path: '/tools/mondoscope-veillestrategique.html', desc: 'Veille stratégique mondiale', tier: 'decouverte' },

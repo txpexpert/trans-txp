@@ -9,6 +9,7 @@ const NAV = [
     { href:'/backoffice/ingest',     label:'Ingestion Circulaires',   icon:'⬆', highlight: true },
     { href:'/backoffice/ingest-decisions', label:'Ingestion Décisions', icon:'⚑' },
     { href:'/backoffice/ingest-tarif',     label:'Ingestion Tarif SH',  icon:'⊞' },
+    { href:'/backoffice/nomenclature',     label:'Notes explicatives SH', icon:'§' },
     { href:'/backoffice/logs',       label:'Journaux d\'activité',    icon:'⋮' },
   ]},
   { section: 'DONNÉES', items: [

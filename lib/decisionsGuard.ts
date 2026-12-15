@@ -14,6 +14,7 @@ import { USER_COOKIE } from './userAuth'
 export const LIMITS = {
   suggest: { max: 60, windowSec: 60 },        // frappes dans la barre de recherche
   detail:  { max: 15, windowSec: 10 * 60 },   // fiches consultées
+  nomenclature: { max: 20, windowSec: 60 },   // passages des notes explicatives SH / décisions internationales (rafales) ; quotas horaire et journalier en base (migration 0014)
 } as const
 type Kind = keyof typeof LIMITS
 
