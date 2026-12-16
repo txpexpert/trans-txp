@@ -1035,3 +1035,12 @@ a.x-esp-tile .x-esp-n{max-width:104px;overflow-wrap:anywhere}
   .x-esp-compact .x-ctx{grid-template-columns:1fr}
   .x-esp-intro-l1{grid-column:1}
 }
+
+/* Pied de page : toutes les colonnes sur une ligne (« Organismes de l'import » à côté des autres) et hauteur réduite (2026-12-16) */
+.x-ftr{padding:32px 0 20px;margin-top:56px}
+.x-ftr-grid{grid-template-columns:1.25fr;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:24px}
+.x-ftr h5{margin:0 0 8px}
+.x-ftr ul{gap:5px;font-size:13px;line-height:1.35}
+.x-ftr p{font-size:13px}
+.x-ftr-bot{margin-top:22px;padding-top:12px}
+@media (max-width:1020px){.x-ftr-grid{grid-auto-flow:row;grid-template-columns:1fr 1fr}}
