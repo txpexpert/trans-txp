@@ -1,7 +1,8 @@
 -- 0014_nomenclature_sh.sql
 -- Qualifier, outil 04 « Tarif & SH » (notes explicatives de Bruxelles et avis de l’OMD) (/modules/tarif-sh).
 -- Tables de consultation + protection anti-extraction : lecture par le serveur uniquement, un passage par appel,
--- quotas et journal (voir pages/api/nomenclature/[...chemin].ts). Les données sont chargées à part.
+-- quotas et journal (voir pages/api/nomenclature/[...chemin].ts). Les données (1 517 notes, 1 972 décisions)
+-- ont été chargées le 2026-12-16 ; les fichiers sources ne sont pas conservés dans ce dépôt public.
 
 -- Notes explicatives du Système harmonisé (OMD) — table de consultation pour Import-eXPert
 -- Source : Notes explicatives du Système harmonisé de désignation et de codification des marchandises (Organisation mondiale des douanes, Bruxelles) — version française publiée par l'Office fédéral de la douane et de la sécurité des frontières (OFDF, Suisse). Notes explicatives nationales suisses retirées.
