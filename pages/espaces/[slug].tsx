@@ -85,7 +85,7 @@ export default function EspacePage({ slug }: { slug: string }) {
         <div className="x-wrap">
           <div className="x-crumb"><Link href="/plateforme">Plateforme</Link> / {e.chain ? `Étape ${e.num}` : 'Couche transversale'}</div>
 
-          <div className="x-esp">
+          <div className="x-esp x-esp-etroit">
             <aside className="x-esp-side" aria-label="Outils de cette étape">
               <div className="x-esp-side-hd"><span>Outils de l’étape</span><span>{e.tools.length}</span></div>
               {e.tools.map((t, n) => (
