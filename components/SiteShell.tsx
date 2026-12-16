@@ -179,6 +179,7 @@ export default function SiteShell({ title, description, children, plain = false,
             <div>
               <div className="x-logo" dir="ltr"><IxpLogo size={34} /><span>Import<b>-</b>eXPert<sup>MAROC</sup></span></div>
               <p>منصة تؤهّل عمليات الاستيراد وتحسب كلفتها وتؤمّنها قبل الشروع فيها، يصممها ويؤطرها خبراء في الاستيراد.</p>
+              <p className="x-ftr-editeur">منصة طوّرتها وتديرها شركة Rigoris-lex · <a href="https://www.rigoris-lex.ma" target="_blank" rel="noopener" dir="ltr">www.rigoris-lex.ma</a></p>
             </div>
             <div><h5>المنصة</h5><ul>
               <li><Link href="/ar/diagnostic">تشخيص الامتثال</Link></li>
@@ -193,7 +194,7 @@ export default function SiteShell({ title, description, children, plain = false,
               {ORGANISMES_AR.map(([href, label]) => <li key={href}><a href={href} target="_blank" rel="noreferrer">{label} ↗</a></li>)}
             </ul></div>
           </div>
-          <div className="x-ftr-bot"><span>© 2026 IXP-Import-eXPert · import-expert.ma</span><span>المصادر: النصوص الرسمية للتجارة الخارجية والصرف والجبايات والجمارك</span></div>
+          <div className="x-ftr-bot"><span>© 2026 IXP-Import-eXPert · import-expert.ma</span></div>
         </div>
       </footer>
       ) : (
@@ -203,6 +204,7 @@ export default function SiteShell({ title, description, children, plain = false,
             <div>
               <div className="x-logo"><IxpLogo size={34} /><span>Import<b>-</b>eXPert<sup>MAROC</sup></span></div>
               <p>La plateforme qui qualifie, chiffre et sécurise vos opérations d’import avant d’initier vos opérations. Conçue et animée par des experts de l’importation.</p>
+              <p className="x-ftr-editeur">Plateforme développée et administrée par la société Rigoris-lex · <a href="https://www.rigoris-lex.ma" target="_blank" rel="noopener">www.rigoris-lex.ma</a></p>
             </div>
             <div>
               <h5>La chaîne</h5>
@@ -249,7 +251,6 @@ export default function SiteShell({ title, description, children, plain = false,
           </div>
           <div className="x-ftr-bot">
             <span>© 2026 IXP-Import-eXPert · import-expert.ma</span>
-            <span>Sources : textes officiels du commerce extérieur, du change, de la fiscalité et de la douane</span>
           </div>
         </div>
       </footer>
