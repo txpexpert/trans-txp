@@ -89,7 +89,7 @@ export default function EspacePage({ slug }: { slug: string }) {
             <aside className="x-esp-side" aria-label="Outils de cette étape">
               <div className="x-esp-side-hd"><span>Outils de l’étape</span><span>{e.tools.length}</span></div>
               {e.tools.map((t, n) => (
-                <button key={t.path} type="button" className="x-esp-tile" aria-current={n === sel ? 'true' : undefined} onClick={() => choisir(n)}>
+                <button key={t.path} type="button" className="x-esp-tile" title={t.desc} aria-current={n === sel ? 'true' : undefined} onClick={() => choisir(n)}>
                   <span className="x-esp-n">{String(n + 1).padStart(2, '0')}</span>
                   <span className="x-esp-tx"><b>{t.label}</b><small>{t.desc}</small></span>
                   <span className="x-tier">{TIER_LABEL[t.tier]}</span>
@@ -98,15 +98,17 @@ export default function EspacePage({ slug }: { slug: string }) {
             </aside>
 
             <div className="x-esp-centre x-esp-compact">
-              {e.chain && (
-                <nav className="x-flow x-flow-top" aria-label="Étapes de la chaîne (haut de page)">
-                  {prev ? <Link href={`/espaces/${prev.slug}`}><span>← Étape {prev.num}</span><b>{prev.verb}</b></Link> : <span />}
-                  {next && <Link href={`/espaces/${next.slug}`} className="next"><span>Étape {next.num} →</span><b>{next.verb}</b></Link>}
-                </nav>
-              )}
 
               <div className="x-esp-intro">
-                <div className="x-eyebrow">{e.chain ? `Étape ${e.num} · ${e.title}` : e.title}</div>
+                <div className="x-esp-intro-l1">
+                  <span className="x-eyebrow">{e.chain ? `Étape ${e.num} · ${e.title}` : e.title}</span>
+                  {e.chain && (prev || next) && (
+                    <nav className="x-esp-pn" aria-label="Étapes de la chaîne (haut de page)">
+                      {prev && <Link href={`/espaces/${prev.slug}`}>← Étape {prev.num} · {prev.verb}</Link>}
+                      {next && <Link href={`/espaces/${next.slug}`}>Étape {next.num} · {next.verb} →</Link>}
+                    </nav>
+                  )}
+                </div>
                 <h1 className="x-h1">{e.verb}</h1>
                 <p className="x-lead" style={{ margin: 0 }}><strong style={{ fontWeight: 500, color: 'var(--x-ink)' }}>{e.question}</strong> {e.promise}</p>
                 <div className="x-esp-meta">
@@ -119,7 +121,7 @@ export default function EspacePage({ slug }: { slug: string }) {
 
               {e.chain && (
                 <div className="x-ctx">
-                  <div className="x-ctx-hd">
+                  <div className="x-ctx-hd" title="Ces informations suivent votre navigation et sont transmises à l’outil affiché.">
                     <strong>Dossier en cours</strong>
                     <span className="x-mono">CONSERVÉ D’UN ESPACE À L’AUTRE</span>
                   </div>
@@ -129,7 +131,6 @@ export default function EspacePage({ slug }: { slug: string }) {
                     <input aria-label="Valeur" placeholder="Valeur (DH)" data-k="valeur" value={ctx.valeur} onChange={ev => update('valeur', ev.target.value)} />
                     <input aria-label="Incoterm" placeholder="Incoterm (ex. FOB)" data-k="incoterm" value={ctx.incoterm} onChange={ev => update('incoterm', ev.target.value)} />
                   </div>
-                  <small>Ces informations suivent votre navigation et sont transmises à l’outil affiché.</small>
                 </div>
               )}
 
