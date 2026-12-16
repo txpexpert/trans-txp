@@ -1,4 +1,6 @@
 // components/VoirMotDePasse.tsx — case « Afficher le mot de passe » (2026-11-15)
+// Volontairement absente des espaces d’administration (backoffice, gestion des abonnements) depuis le 2026-12-16 :
+// un mot de passe administrateur ne s’affiche jamais en clair.
 // À placer après le(s) champ(s) mot de passe d'un formulaire : la case affiche ou masque
 // ensemble tous les champs mot de passe du formulaire (ou, à défaut de <form>, du plus
 // proche bloc parent qui en contient). React ne réécrit pas l'attribut « type » tant que
