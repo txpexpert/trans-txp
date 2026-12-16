@@ -33,6 +33,7 @@ export const ESPACES: Espace[] = [
       { label: 'Classement tarifaire SH', path: '/modules/classement', desc: 'Codes SH à jour (LF 2026), recherche guidée et arbre RGI', tier: 'operateur' },
       { label: 'Décisions de classement : recherche', path: '/modules/decisions-classement', desc: 'Précédents officiels par produit et par code', tier: 'operateur' },
       { label: 'Documents requis par code SH', path: '/modules/documents-sh', desc: 'Formalités et pièces exigées à l’importation', tier: 'operateur' },
+      { label: 'Tarif & SH', path: '/modules/tarif-sh', desc: 'Selon les notes explicatives de Bruxelles et les avis de l’OMD : note de chaque position SH et décisions de classement internationales', tier: 'decouverte' },
       { label: 'Autorisations et licences', path: '/modules/autorisations-licences', desc: 'Contrôles techniques, licences et visas préalables', tier: 'operateur' },
       { label: 'Marchandises dangereuses', path: '/modules/substances-dangereuses', desc: 'Classification des substances et obligations associées', tier: 'expert' },
       { label: 'Marquage et signalisation', path: '/modules/marquage-warnings', desc: 'Étiquetage, pictogrammes et mentions obligatoires', tier: 'expert' },
@@ -113,7 +114,6 @@ export const ESPACES: Espace[] = [
     transmet: 'Sources citées dans chaque espace',
     tools: [
       { label: 'Textes officiels', path: '/espaces/bibliotheque/textes', desc: 'Texte complet d’une circulaire par numéro ou par titre (texte réservé aux abonnés)', tier: 'decouverte' },
-      { label: 'Tarif & SH', path: '/espaces/bibliotheque/tarif-sh', desc: 'Selon les notes explicatives de Bruxelles et les avis de l’OMD : note de chaque position SH et décisions de classement internationales', tier: 'decouverte' },
       { label: 'Questions / réponses utiles', path: '/modules/faq', desc: '173 questions, réponses sourcées', tier: 'decouverte' },
       { label: 'Lexique des termes Import', path: '/modules/glossaire-douanier', desc: 'Recueil global de terminologies d’import (1 081 termes)', tier: 'decouverte' },
       { label: 'Global MondoScope', path: '/tools/mondoscope-veillestrategique.html', desc: 'Veille stratégique mondiale', tier: 'decouverte' },

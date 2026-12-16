@@ -1,5 +1,5 @@
 -- 0014_nomenclature_sh.sql
--- Bibliothèque « Tarif & SH » (notes explicatives de Bruxelles et avis de l’OMD) (/espaces/bibliotheque/tarif-sh).
+-- Qualifier, outil 04 « Tarif & SH » (notes explicatives de Bruxelles et avis de l’OMD) (/modules/tarif-sh).
 -- Tables de consultation + protection anti-extraction : lecture par le serveur uniquement, un passage par appel,
 -- quotas et journal (voir pages/api/nomenclature/[...chemin].ts). Les données sont chargées à part.
 

@@ -109,12 +109,12 @@ export const FREE_PATHS = [
  * Préfixes toujours ouverts, sans compte : la page vérifie elle-même ce qu'elle montre.
  * Bibliothèque « Textes officiels » : recherche et liste ouvertes à tous, texte complet
  * réservé aux abonnés — contrôlé côté serveur dans lib/textesPage.ts (getServerSideProps).
- * Bibliothèque « Tarif & SH » : listes ouvertes, texte servi un passage à la fois avec quotas
+ * Qualifier, outil 04 « Tarif & SH » : listes ouvertes, texte servi un passage à la fois avec quotas
  * (pages/api/nomenclature/[...chemin].ts, migration 0014).
  */
 export const FREE_PREFIXES = [
   '/espaces/bibliotheque/textes',
-  '/espaces/bibliotheque/tarif-sh',   // Tarif & SH : page ouverte, texte servi passage par passage avec quotas (pages/api/nomenclature)
+  '/modules/tarif-sh',   // Tarif & SH (Qualifier, outil 04) : page ouverte, texte servi passage par passage avec quotas (pages/api/nomenclature)
   '/ar/bibliotheque/textes',
 ]
 

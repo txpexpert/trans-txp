@@ -1,7 +1,7 @@
 // pages/backoffice/nomenclature.tsx
 // ─────────────────────────────────────────────────────────────────────────────
 // Chargement des Notes explicatives du SH et des décisions de classement
-// internationales (Bibliothèque, /espaces/bibliotheque/tarif-sh).
+// internationales (Bibliothèque, /modules/tarif-sh).
 // Les données viennent du dépôt (data/nomenclature/source) ; un clic recharge
 // entièrement la table, par lots (pages/api/admin/charger-nomenclature.ts).
 // ─────────────────────────────────────────────────────────────────────────────
@@ -41,7 +41,7 @@ export default function BackofficeNomenclature() {
     <BackofficeLayout title="Nomenclature SH">
       <div style={{ maxWidth: 760 }}>
         <p style={{ color: '#5b6168', marginTop: 0 }}>
-          Tables de la page Bibliothèque « Tarif & SH » (notes explicatives de Bruxelles et avis de l’OMD).
+          Tables de la page Qualifier, outil 04 « Tarif & SH » (notes explicatives de Bruxelles et avis de l’OMD).
           Un chargement vide la table puis la remplit à partir des fichiers du site. Il ne touche pas aux décisions marocaines.
         </p>
         {(['notes', 'decisions'] as const).map(t => (

@@ -1,4 +1,4 @@
-// components/Nomenclature.tsx — Bibliothèque, « Tarif & SH » (/espaces/bibliotheque/tarif-sh) :
+// components/Nomenclature.tsx — Qualifier (étape 01), outil 04 « Tarif & SH » (/modules/tarif-sh) :
 // selon les notes explicatives de Bruxelles (SH) et les avis de l'OMD.
 // Deux onglets : Notes explicatives (par chapitre et par position) et Décisions internationales
 // (avis de l'OMD et décisions suisses). Même mise en page que les étapes et les Textes officiels :
@@ -344,10 +344,10 @@ export default function Nomenclature() {
   return (
     <SiteShell title="Tarif & SH : notes explicatives de Bruxelles et avis de l'OMD | IXP-Import-eXPert"
       description="Notes explicatives du Système harmonisé par position et décisions de classement internationales (avis de l'OMD, décisions suisses), un passage à la fois.">
-      <section className="x-sec-tight x-c-bibliotheque" style={{ paddingTop: 18 }}>
+      <section className="x-sec-tight x-c-qualifier" style={{ paddingTop: 18 }}>
         <div className="x-wrap">
           <div className="nx-entete">
-          <div className="x-crumb"><Link href="/plateforme">Plateforme</Link> / <Link href="/espaces/bibliotheque">Bibliothèque</Link> / <a href="#notes">Tarif &amp; SH</a></div>
+          <div className="x-crumb"><Link href="/plateforme">Plateforme</Link> / <Link href="/espaces/qualifier">Qualifier</Link> / <a href="#notes">Tarif &amp; SH</a></div>
           <h1 className="x-h1" style={{ fontSize: 'clamp(30px,3.6vw,44px)', margin: '6px 0 4px' }}>Tarif &amp; SH</h1>
           <p className="x-lead" style={{ margin: '0 0 4px' }}>Selon les notes explicatives de Bruxelles et les avis de l'OMD : la note de chaque position du Système harmonisé et les décisions de classement qui s'y rattachent.</p>
           </div>

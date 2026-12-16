@@ -1,6 +1,6 @@
 // pages/api/nomenclature/[...chemin].ts
 // ─────────────────────────────────────────────────────────────────────────────
-// Bibliothèque « Tarif & SH » (notes explicatives de Bruxelles et avis de l’OMD).
+// Qualifier, outil 04 « Tarif & SH » (notes explicatives de Bruxelles et avis de l’OMD).
 // Protection anti-extraction : un seul passage par appel.
 //
 //   GET /api/nomenclature/sommaire                 → codes et libellés (aucun texte de note)
