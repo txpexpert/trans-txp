@@ -80,9 +80,14 @@ export default function Recherches() {
             {fiche.statut === 'generation' ? <p style={{ fontSize: 13 }}>Brouillon en cours de rédaction… <button onClick={() => ouvrir(fiche.id)}>Actualiser</button></p> : (
               <>
                 <label style={{ fontSize: 11, letterSpacing: '.08em', color: '#888' }}>TEXTE DE L’ÉTUDE (modifiable)</label>
+                {/\[\[EXPERT\]\]/.test(texte) && (
+                  <p style={{ fontSize: 12.5, background: '#EFF6FF', border: '1px solid #3B82F6', padding: '6px 10px', margin: '6px 0' }}>
+                    Remarques de relecture en fin de texte, entre [[EXPERT]] et [[/EXPERT]] : ce bloc est supprimé automatiquement à la publication.
+                  </p>
+                )}
                 {(texte.match(/\[\[WEB\]\]/g) || []).length > 0 && (
                   <p style={{ fontSize: 12.5, background: '#FEF3C7', border: '1px solid #F59E0B', padding: '6px 10px', margin: '6px 0' }}>
-                    {(texte.match(/\[\[WEB\]\]/g) || []).length} passage(s) issu(s) du web, entre [[WEB]] et [[/WEB]] : à vérifier. Les marques sont retirées automatiquement à la publication ; le client ne voit aucune mention d’internet.
+                    {(texte.match(/\[\[WEB\]\]/g) || []).length} passage(s) issu(s) du web, entre [[WEB]] et [[/WEB]] : Les marques sont retirées automatiquement à la publication ; le client ne voit aucune mention d’internet.
                   </p>
                 )}
                 <textarea value={texte} onChange={e => setTexte(e.target.value)} style={{ width: '100%', minHeight: 420, fontFamily: 'Georgia, serif', fontSize: 13.5, lineHeight: 1.6, padding: 10, border: '1px solid #ddd', marginTop: 4 }} />

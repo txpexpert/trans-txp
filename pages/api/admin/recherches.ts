@@ -6,7 +6,7 @@ import type { NextApiRequest, NextApiResponse } from 'next'
 import { COOKIE_NAME, readToken, verifyToken, siteUrl } from '../../../lib/adminAuth'
 import { supabaseAdmin } from '../../../lib/supabaseAdmin'
 import { avisSiVisible, genererBrouillon, enArrierePlan } from '../../../lib/rechercheExperte'
-import { retirerMarquesWeb } from '../../../lib/sourcesPubliques'
+import { pourClient } from '../../../lib/sourcesPubliques'
 
 export const config = { maxDuration: 800 }   // études longues avec recherche web
 const uuid = (v: any) => /^[0-9a-f-]{36}$/i.test(String(v || ''))
@@ -46,7 +46,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (action === 'publier') {
     if (texte.length < 50) return res.status(400).json({ error: 'Texte trop court pour être publié' })
     const { data } = await db.from('recherches_expertes').update({
-      statut: 'publiee', brouillon: texte, reponse: retirerMarquesWeb(texte), note_client: note, publie_at: new Date().toISOString(), publie_par: admin?.email || 'admin', lue_at: null,
+      statut: 'publiee', brouillon: texte, reponse: pourClient(texte), note_client: note, publie_at: new Date().toISOString(), publie_par: admin?.email || 'admin', lue_at: null,
     }).eq('id', id).in('statut', ['a_valider', 'publiee']).select('*')
     const d = data?.[0]
     if (!d) return res.status(409).json({ error: 'Cette demande ne peut pas être publiée dans son état actuel' })
