@@ -4,6 +4,7 @@
 // la fonction SQL public.veille_produits (proximité : position, sous-position, position SH).
 import { supabaseAdmin } from './supabaseAdmin'
 import { sendEmail } from './email'
+import { estNote } from './sourcesPubliques'
 
 export type AlerteVeille = {
   fiche_id: string; designation: string; code_fiche: string; source: string; numero: string
@@ -22,7 +23,7 @@ export async function veilleCompte(userId: string, opts: { depuisDoc?: string; d
     ...(opts.depuisAjout ? { p_depuis_ajout: opts.depuisAjout } : {}),
   })
   if (error) throw new Error(error.message)
-  return (data ?? []) as AlerteVeille[]
+  return ((data ?? []) as AlerteVeille[]).filter(a => !estNote(a.source))   // notes internes : jamais signalées au client
 }
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!))

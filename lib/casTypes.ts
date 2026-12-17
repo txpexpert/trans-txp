@@ -64,7 +64,7 @@ export const CAS_TYPES: CasType[] = [
       "Le module Origine vérifie la forme de la preuve (type, mentions, validité de 10 mois) avant l'opération, et la fiche produit conserve la preuve et l'analyse de l'origine pour la durée du contrôle possible.",
     textes: [
       { ref: 'Circulaire n° 6706/233 du 31/12/2025', objet: 'Règles d’origine UE, Turquie, Accord d’Agadir et AELE : preuves, mention de cumul, validité' },
-      { ref: 'Note n° D105/2026/ADII/AC/100 du 30/04/2026', objet: 'Cachets EUR.1 et adresses pour le contrôle a posteriori des preuves d’origine' },
+      { ref: 'Dispositions réglementaires et procédures en vigueur', objet: 'Cachets EUR.1 et adresses pour le contrôle a posteriori des preuves d’origine' },
     ],
     exemple: {
       hypotheses: ['Importations sous préférence UE : 3 000 000 DH par an, au droit préférentiel de 0 %', 'Droit commun applicable sans la préférence : 17,5 %', 'Opérations couvertes par des preuves sans mention de cumul : 12 mois'],

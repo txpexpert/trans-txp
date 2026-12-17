@@ -29,7 +29,7 @@ export default function DossierPage() {
   const lien = d ? `${origine}/verifier/${d.numero}` : ''
   const textes: string[] = d ? Array.from(new Set((d.fiches || []).flatMap((f: any) => [
     f.decision_ref && f.decision_ref !== 'aucune' ? `Circulaire n° ${f.decision_ref} (décision de classement)` : null,
-    (f.autres_taxes || []).some((t: any) => /TPI/i.test(t.nom)) ? 'Note n° D7106/16/ADII/100 (taxe parafiscale à l’importation)' : null,
+    (f.autres_taxes || []).some((t: any) => /TPI/i.test(t.nom)) ? 'Taxe parafiscale à l’importation : dispositions réglementaires et procédures en vigueur' : null,
   ].filter(Boolean) as string[]).concat(['Code des douanes, art. 20 ter (valeur en douane)', 'Tarif des droits d’importation 2026']))) : []
 
   return (

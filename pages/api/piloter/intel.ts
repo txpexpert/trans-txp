@@ -11,6 +11,7 @@
 // plafonds de résultats et limite de débit (lib/decisionsGuard.ts).
 // ============================================================
 
+import { estNote } from '../../../lib/sourcesPubliques'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { createClient } from '@supabase/supabase-js'
 import { checkAnyModuleAccess } from '../../../lib/apiAuth'
@@ -140,9 +141,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       } else if (kind === 'reglementaire') {
         q = q.neq('domaine', 'Tarif et classification')
       }
-      const { data, error } = await q.order('date_doc', { ascending: false }).limit(n)
+      const { data, error } = await q.order('date_doc', { ascending: false }).limit(n * 3)
       if (error) throw error
-      return res.status(200).json({ data: data ?? [] })
+      return res.status(200).json({ data: (data ?? []).filter((t: any) => !estNote(t.type_document)).slice(0, n) })
     }
 
     // Derniers changements de droit enregistrés par l'ingestion du tarif

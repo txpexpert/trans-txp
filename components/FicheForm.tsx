@@ -185,7 +185,7 @@ export default function FicheForm({ initiale }: { initiale?: F }) {
               </div>
             ))}
             <button type="button" className="x-btn x-btn-line x-btn-sm" onClick={() => set('autres_taxes', [...taxes, { nom: 'Taxe intérieure de consommation (TIC)', taux: '' }])}>Ajouter une taxe (TIC, autre)</button>
-            <p className="x-ff-note">La TVA à l’importation (20 %) est calculée automatiquement. TPI de 0,25 % : note n° D7106/16/ADII/100 ; retirez-la si le produit en est exonéré.</p>
+            <p className="x-ff-note">La TVA à l’importation (20 %) est calculée automatiquement. TPI de 0,25 %, selon les dispositions réglementaires et procédures en vigueur ; retirez-la si le produit en est exonéré.</p>
           </div>
 
           <label className="wide">Notes{inp('notes')}</label>

@@ -35,6 +35,7 @@ import {
 import { extractMemoryFromMessage, generateMemoryKey } from '../../lib/memoryTriggers'
 import { liensTextes } from '../../lib/textesOfficiels'
 import { numerosCites } from '../../lib/textesLiens'
+import { estNote, libelleSource, contenuSource, sourcesAffichables, nettoyerReponse } from '../../lib/sourcesPubliques'
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -154,8 +155,8 @@ export default async function handler(
           c: { titre: string; numero: string | null; contenu: string; type_document: string | null },
           i: number
         ) => {
-          const typeLabel = c.type_document?.toLowerCase().includes('circulaire') ? 'circulaire' : 'note'
-          return `[Source ${i + 1} - ${typeLabel}] ${c.titre}${c.numero ? ' (n° ' + c.numero + ')' : ''}\n${c.contenu}`
+          const typeLabel = estNote(c.type_document) ? 'procédures en vigueur' : (c.type_document || 'texte').replace(/_/g, ' ')
+          return `[Source ${i + 1} - ${typeLabel}] ${libelleSource(c)}\n${contenuSource(c)}`
         }
       )
       .join('\n\n---\n\n')
@@ -210,7 +211,7 @@ export default async function handler(
       .replace(/[ \t]+\n/g, '\n')
       .trim()
     const lengthCheck = enforceLength(sanitized, limitsForPlan(session.plan))
-    const answer = lengthCheck.text
+    const answer = nettoyerReponse(lengthCheck.text)
 
     const page = output.action === 'lien' ? findPage(output.page_slug, allowedPages) : null
     const action: ChatAction = page
@@ -227,7 +228,7 @@ export default async function handler(
 
     // Une source par document : plusieurs extraits d'un même texte ne
     // doivent pas répéter sa référence.
-    const sources = (foundChunks as { titre: string; numero: string | null; type_document: string | null }[])
+    const sources = sourcesAffichables(foundChunks as { titre: string; numero: string | null; type_document: string | null }[])
       .filter((c, i, all) => all.findIndex(o => (o.numero || o.titre) === (c.numero || c.titre)) === i)
       .map(c => ({
         titre: c.titre,
