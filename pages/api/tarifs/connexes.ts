@@ -13,6 +13,7 @@ import { checkAnyModuleAccess } from '../../../lib/apiAuth'
 import { supabaseAdmin } from '../../../lib/supabaseAdmin'
 import { ajouterLibellesComplets } from '../../../lib/tarifLibelle'
 import { rechercher, versSources, contexteDe, claude, type Passage } from '../../../lib/rechercheExperte'
+import { estNote, libelleSource, contenuSource, nettoyerReponse } from '../../../lib/sourcesPubliques'
 
 export const config = { maxDuration: 60 }
 
@@ -52,7 +53,9 @@ Règles :
 - Uniquement à partir des passages fournis ; n'invente ni article, ni circulaire, ni taux, ni montant, ni délai. Ignore un passage qui ne concerne manifestement pas ce produit ou cette position.
 - Chaque point est une phrase courte et précise, suivie du numéro de sa source entre crochets : [1] ou [2][4].
 - Classe les points dans ces rubriques, dans cet ordre, en n'utilisant que celles pour lesquelles les textes apportent quelque chose : ${RUBRIQUES.map(r => `« ${r} »`).join(', ')}.
-- Ne mentionne jamais « passages », « RAG », « IA » ni ton fonctionnement : parle des « textes ».
+- Ne mentionne jamais « passages », « RAG », « IA » ni ton fonctionnement.
+- Un passage intitulé « Procédures en vigueur » n'est jamais cité par son numéro : écris le point sans crochet, en commençant par « Selon les dispositions réglementaires et procédures en vigueur ».
+- Ton affirmatif ; jamais de mention d'une base, des textes fournis ou d'un manque d'information.
 - Si aucun texte ne concerne ce produit, renvoie une liste de rubriques vide.
 Réponds uniquement en JSON, sans commentaire : {"rubriques":[{"titre":"…","points":["… [1]"]}]}`
 
@@ -101,11 +104,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse<
     const explicites: Passage[] = (refs ?? [])
       .map((r: any) => ({ r, p: precis(r) })).sort((a: { p: number }, b: { p: number }) => b.p - a.p).slice(0, 8)
       .map(({ r, p }: { r: any; p: number }) => {
-        const ref = [r.type_document, r.numero].filter(Boolean).join(' n° ')
-        const t = r.titre || 'Texte'
         return {
-          texte: String(r.contenu), lien: '', base: 'ixp' as const, score: 1 + p / 10,
-          titre: ref && !t.includes(r.numero || '§§') ? `${ref} — ${t}${r.date_document ? ` (${r.date_document})` : ''}` : t,
+          texte: contenuSource(r), lien: '', base: 'ixp' as const, score: 1 + p / 10,
+          titre: libelleSource(r, true), interne: estNote(r.type_document),
         }
       })
 
@@ -143,9 +144,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse<
       } catch { synthese = texte }
     }
 
+    // Les notes ne figurent pas dans les sources affichées : renvois renumérotés, renvois aux notes retirés.
+    const pub = passages.map((p, i) => ({ p, i: i + 1 })).filter(x => !x.p.interne)
+    const num = new Map(pub.map((x, k) => [x.i, k + 1]))
+    const renum = (t: string) => nettoyerReponse(t.replace(/\[(\d{1,2})\]/g, (_m, n) => (num.has(Number(n)) ? `[${num.get(Number(n))}]` : ''))).replace(/\s+([.,;])/g, '$1')
+    rubriques = rubriques.map(rb => ({ ...rb, points: rb.points.map(renum).filter(Boolean) })).filter(rb => rb.points.length)
+    synthese = synthese ? renum(synthese) : synthese
     const r: Reponse = {
       code: c10, libelle, taux: ligne?.taux_raw ?? null, rubriques, synthese,
-      sources: versSources(passages).map((s, i) => ({ titre: s.titre, extrait: s.extrait, base: passages[i].base })),
+      sources: versSources(pub.map(x => x.p)).map((s, i) => ({ titre: s.titre, extrait: s.extrait, base: pub[i].p.base })),
       decisions,
     }
     CACHE.set(c10, { t: Date.now(), r })

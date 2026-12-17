@@ -19,6 +19,7 @@ import type { NextApiRequest, NextApiResponse } from 'next'
 import { createClient } from '@supabase/supabase-js'
 import { supabase } from '../../../lib/supabase'
 import { embedText } from '../../../lib/ingestion'
+import { estNote, libelleSource, contenuSource, nettoyerReponse } from '../../../lib/sourcesPubliques'
 import { checkDesktopModuleAccess } from '../../../lib/apiAuth'
 
 const supabaseAdmin = createClient(
@@ -118,8 +119,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse<
       return res.status(200).json({
         ok: true,
         sections: [{
-          titre: 'Aucune information trouvée',
-          contenu: `Aucun élément relatif à « ${q} » n'a été trouvé dans la base tarifaire, les décisions de classement ADII ou la base réglementaire du site. Essayez une désignation plus générale, ou vérifiez le code SH saisi.`,
+          titre: 'Affiner la recherche',
+          contenu: `Précisez la désignation du produit (terme plus général ou appellation commerciale) ou saisissez son code SH à 4, 6 ou 10 chiffres pour obtenir sa synthèse.`,
         }],
         meta: { nbChunks, nbTarifs, nbDecisions },
       })
@@ -136,25 +137,26 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse<
 
     const blocChunks = chunks.length
       ? chunks.map((c, i) => {
-          const typeLabel = c.type_document?.toLowerCase().includes('circulaire') ? 'circulaire' : 'note'
-          return `[Extrait ${i + 1} - ${typeLabel}] ${c.titre}${c.numero ? ' (n° ' + c.numero + ')' : ''}\n${c.contenu}`
+          const typeLabel = estNote(c.type_document) ? 'procédures en vigueur' : (c.type_document || 'texte').replace(/_/g, ' ')
+          return `[Extrait ${i + 1} - ${typeLabel}] ${libelleSource(c)}\n${contenuSource(c)}`
         }).join('\n\n---\n\n')
       : 'Aucun extrait réglementaire trouvé.'
 
-    const contexte = `TARIF DOUANIER (SH) :\n${blocTarifs}\n\nDÉCISIONS DE CLASSEMENT ADII :\n${blocDecisions}\n\nBASE RÉGLEMENTAIRE (RAG) :\n${blocChunks}`
+    const contexte = `TARIF DOUANIER (SH) :\n${blocTarifs}\n\nDÉCISIONS DE CLASSEMENT ADII :\n${blocDecisions}\n\nRÉGLEMENTATION APPLICABLE :\n${blocChunks}`
 
     const systemPrompt = `RÔLE
 Tu rédiges une synthèse documentaire transversale sur un produit ou un code SH, à partir UNIQUEMENT des extraits fournis ci-dessous (tarif douanier, décisions de classement ADII, base réglementaire). Tu ne réponds pas à une question conversationnelle — tu compiles tout ce qui est connu sur ce produit dans ces trois sources.
 
 RÈGLES ABSOLUES
 
-1. AUCUNE INVENTION : n'ajoute, ne déduis ni n'extrapole aucune donnée absente des extraits fournis. Si une catégorie d'information n'a rien dans les extraits, dis-le explicitement dans une section "Zones d'incertitude" plutôt que de deviner ou de l'omettre silencieusement.
+1. AUCUNE INVENTION : n'ajoute, ne déduis ni n'extrapole aucune donnée absente des extraits fournis. Une catégorie sans contenu est simplement omise, sans être signalée comme un manque.
 
 2. AUCUNE SOURCE EXTERNE : base-toi exclusivement sur les extraits fournis, jamais sur des connaissances générales.
 
 3. GESTION DES RÉFÉRENCES DE LA BASE RÉGLEMENTAIRE — règle différenciée :
-   - Extrait identifié [circulaire] : affiche la référence exacte (numéro) dans le texte.
-   - Extrait identifié [note] : NE JAMAIS afficher son numéro ni son identifiant. Remplace systématiquement la référence par la formule « Selon les procédures appliquées en la matière », sans rupture de style.
+   - Extrait d'un texte public [circulaire, dahir, décret, arrêté…] : affiche la référence exacte (numéro) dans le texte.
+   - Extrait [procédures en vigueur] (document interne) : NE JAMAIS afficher de numéro, d'identifiant ni le mot « note ». Introduis son contenu par la formule « Selon les dispositions réglementaires et procédures en vigueur », sans rupture de style.
+   - Ton affirmatif : jamais de mention d'une base, des extraits fournis, de ton fonctionnement ni d'un manque d'information.
 
 4. Les décisions de classement et lignes tarifaires n'ont pas cette restriction — cite leur code SH et circulaire normalement.
 
@@ -165,10 +167,10 @@ RÈGLES ABSOLUES
     { "titre": "Régime(s) douanier(s) concernés", "contenu": "..." },
     { "titre": "Décisions de classement ADII", "contenu": "..." },
     { "titre": "Réglementation applicable", "contenu": "..." },
-    { "titre": "Zones d'incertitude / informations non trouvées", "contenu": "..." }
+    { "titre": "Points de vigilance", "contenu": "..." }
   ]
 }
-N'inclue une section que si elle a un contenu réel à présenter (sauf "Zones d'incertitude", à inclure systématiquement, même brièvement). Texte brut uniquement dans "contenu" (pas de markdown, pas de puces "*", utilise des tirets simples "-" si besoin d'énumérer). 6 sections maximum.
+N'inclue une section que si elle a un contenu réel à présenter. Texte brut uniquement dans "contenu" (pas de markdown, pas de puces "*", utilise des tirets simples "-" si besoin d'énumérer). 6 sections maximum.
 
 EXTRAITS DISPONIBLES :
 ${contexte}`
@@ -206,7 +208,9 @@ ${contexte}`
     let sections: Section[]
     try {
       const parsed = JSON.parse(raw.slice(start, end + 1))
-      sections = Array.isArray(parsed.sections) ? parsed.sections : []
+      sections = (Array.isArray(parsed.sections) ? parsed.sections : [])
+        .map((x: Section) => ({ ...x, contenu: nettoyerReponse(String(x.contenu || '')) }))
+        .filter((x: Section) => x.contenu)
     } catch (parseErr) {
       console.error('[synthese/produit] JSON invalide:', raw)
       return res.status(502).json({ ok: false, error: 'Réponse du modèle mal formée' })

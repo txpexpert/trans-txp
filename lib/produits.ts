@@ -2,6 +2,7 @@
 // décisions de classement et textes qui la citent. Utilisé côté serveur (pages /produits).
 import { supabaseAdmin } from './supabaseAdmin'
 import { ajouterLibellesComplets } from './tarifLibelle'
+import { estNote } from './sourcesPubliques'
 
 // Intitulés des positions absentes du tarif chargé (seules leurs sous-positions y figurent) : libellés du système harmonisé.
 const INTITULES: Record<string, string> = {
@@ -53,7 +54,7 @@ export async function chargerPosition(sh4: string): Promise<Position | null> {
     sh4, chapitre: parseInt(sh4.slice(0, 2), 10), libelle, lignes,
     min: taux.length ? Math.min(...taux) : null, max: taux.length ? Math.max(...taux) : null,
     decisions: decisions.map(d => ({ circulaire: d.circulaire, date: d.date_circulaire, designation: d.designation, code: d.code_sh, resume: d.resume ? String(d.resume).slice(0, 320) : null })),
-    textes: ((txt ?? []) as any[]).map(t => ({ type: t.type_document, numero: t.numero, date: t.date_doc, titre: t.titre, cite: t.cite })),
+    textes: ((txt ?? []) as any[]).filter(t => !estNote(t.type_document)).map(t => ({ type: t.type_document, numero: t.numero, date: t.date_doc, titre: t.titre, cite: t.cite })),
     maj: new Date().toISOString(),
   }
 }

@@ -13,6 +13,7 @@
 // ============================================================
 
 import type { NextApiRequest, NextApiResponse } from 'next'
+import { estNote, libelleSource, contenuSource, nettoyerReponse } from '../../lib/sourcesPubliques'
 import { supabase } from '../../lib/supabase'
 import { embedText } from '../../lib/ingestion'
 import { checkAnyModuleAccess } from '../../lib/apiAuth'
@@ -47,7 +48,9 @@ Contexte de l'utilisateur : secteur « ${secteur} », origine des marchandises �
 Règles :
 - Réponds uniquement à partir des textes fournis entre balises <sources>. N'invente aucun taux, numéro de circulaire, date ou chiffre.
 - Cite chaque affirmation avec le numéro de la source entre crochets, par exemple [2].
-- Si les textes ne suffisent pas, dis-le clairement et indique quelle vérification faire (texte à consulter, service à interroger).
+- Un point non couvert n'est pas traité ; ne présente jamais cela comme un manque. Dans « À vérifier », indique les vérifications utiles au cas de l'utilisateur.
+- Une source intitulée « Procédures en vigueur » n'est jamais citée par son numéro : introduis son contenu par « Selon les dispositions réglementaires et procédures en vigueur », sans crochet.
+- Ton affirmatif ; jamais de mention d'une base, des textes fournis, de ton fonctionnement ni d'un manque d'information.
 - Structure : une phrase de réponse directe, puis « Ce que cela implique » (2 à 4 points), puis « À vérifier » (1 à 3 points).
 - Français professionnel, phrases courtes, 250 mots au maximum. Pas de formule de politesse ni de signature.`
 
@@ -80,7 +83,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const chunks = (data ?? []) as Chunk[]
 
     const context = chunks
-      .map((c, i) => `[${i + 1}] ${c.titre}${c.numero ? ` (n° ${c.numero})` : ''}\n${c.contenu}`)
+      .map((c, i) => `[${i + 1}] ${libelleSource(c)}\n${contenuSource(c)}`)
       .join('\n\n---\n\n')
 
     const r = await fetch('https://api.anthropic.com/v1/messages', {
@@ -102,7 +105,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(502).json({ error: 'Analyse indisponible pour le moment. Réessayez dans un instant.' })
     }
     const out = await r.json()
-    const text: string = (out?.content ?? []).filter((b: { type: string }) => b.type === 'text').map((b: { text: string }) => b.text).join('\n').trim()
+    const brut: string = (out?.content ?? []).filter((b: { type: string }) => b.type === 'text').map((b: { text: string }) => b.text).join('\n').trim()
+    // renvois aux notes retirés, puis filet de sécurité
+    const text = nettoyerReponse(brut.replace(/\[(\d+)\]/g, (m, n) => (estNote(chunks[Number(n) - 1]?.type_document) ? '' : m))).replace(/[ \t]+([.,;])/g, '$1')
 
     // Sources réellement citées dans la réponse, dans l'ordre des numéros
     const cited = Array.from(new Set((text.match(/\[(\d+)\]/g) || []).map(m => Number(m.slice(1, -1)))))

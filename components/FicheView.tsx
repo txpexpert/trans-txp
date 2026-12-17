@@ -21,7 +21,7 @@ export default function FicheView({ f }: { f: Record<string, any> }) {
   if (f.decision_ref && f.decision_ref !== 'aucune') refs.push(`Décision de classement : circulaire n° ${f.decision_ref}`)
   if (f.justification) refs.push(f.justification)
   refs.push('Code des douanes, art. 20 ter (valeur en douane)')
-  if (taxes.some(t => /TPI/i.test(t.nom))) refs.push('TPI 0,25 % : note n° D7106/16/ADII/100')
+  if (taxes.some(t => /TPI/i.test(t.nom))) refs.push('TPI 0,25 % : dispositions réglementaires et procédures en vigueur')
   refs.push('Tarif des droits d’importation 2026')
 
   return (

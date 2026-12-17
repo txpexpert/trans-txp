@@ -139,7 +139,7 @@ export default function FicheProduitDemo() {
             <footer className="x-fp-ft">
               <div>
                 <span className="x-mono">TEXTES DE RÉFÉRENCE</span>
-                <p>Circulaire n° 6780/232 du 21/10/2026 · Code des douanes, art. 20 ter et 45 ter · Règles générales interprétatives 1 et 6 · TPI 0,25 % : note n° D7106/16/ADII/100 · Tarif des droits d’importation 2026</p>
+                <p>Circulaire n° 6780/232 du 21/10/2026 · Code des douanes, art. 20 ter et 45 ter · Règles générales interprétatives 1 et 6 · TPI 0,25 % : dispositions et procédures en vigueur · Tarif des droits d’importation 2026</p>
               </div>
               <div>
                 <span className="x-mono">TRANSMIS À L’ÉTAPE SUIVANTE</span>

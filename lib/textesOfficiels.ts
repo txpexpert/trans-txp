@@ -6,6 +6,7 @@
 // que pour un abonné (contrôle fait dans getServerSideProps, voir components/TextesOfficiels.tsx).
 import { supabaseAdmin } from './supabaseAdmin'
 import { candidatsNumero, lienTexte, normNumero } from './textesLiens'
+import { estNote } from './sourcesPubliques'
 
 export type ResultatTexte = { numero: string; titre: string | null; type_document: string | null; date_document: string | null; nb_chunks: number }
 export type TexteIntegral = ResultatTexte & { emetteur: string | null; statut: string | null; total_chunks: number | null; complet: boolean; texte: string }
@@ -15,14 +16,14 @@ export async function rechercherTextes(q: string, nb = 20): Promise<ResultatText
   if (!query) return []
   const { data, error } = await supabaseAdmin().rpc('rechercher_textes', { q: query, nb })
   if (error) throw new Error(error.message)
-  return (data || []) as ResultatTexte[]
+  return ((data || []) as ResultatTexte[]).filter(t => !estNote(t.type_document))   // notes internes : jamais publiées
 }
 
 export async function texteIntegral(numero: string): Promise<TexteIntegral | null> {
   const { data, error } = await supabaseAdmin().rpc('texte_integral', { p_numero: numero })
   if (error) throw new Error(error.message)
   const t = (data || [])[0] as TexteIntegral | undefined
-  return t && t.numero ? t : null
+  return t && t.numero && !estNote(t.type_document) ? t : null
 }
 
 /** Texte désigné par un segment d'URL (6165-313 → 6165/313 ; 1-77-339 reste tel quel). */
@@ -44,10 +45,10 @@ export async function liensTextes(numeros: string[], ar = false): Promise<Record
   if (!voulus.length) return {}
   try {
     const variantes = Array.from(new Set(voulus.flatMap(n => [n, n.replace(/\s+/g, '')])))
-    const { data, error } = await supabaseAdmin().from('knowledge_chunks').select('numero').in('numero', variantes).limit(500)
+    const { data, error } = await supabaseAdmin().from('knowledge_chunks').select('numero, type_document').in('numero', variantes).limit(500)
     if (error) throw new Error(error.message)
     const presents = new Map<string, string>()
-    for (const r of (data || []) as { numero: string }[]) presents.set(normNumero(r.numero), r.numero)
+    for (const r of (data || []) as { numero: string; type_document: string | null }[]) if (!estNote(r.type_document)) presents.set(normNumero(r.numero), r.numero)
     const out: Record<string, string> = {}
     for (const n of voulus) {
       const trouve = presents.get(normNumero(n))

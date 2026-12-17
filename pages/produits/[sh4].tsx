@@ -72,7 +72,7 @@ export default function PagePosition({ p }: { p: Position }) {
             <div style={{ overflowX: 'auto' }}><table className="x-fl"><thead><tr><th>Code</th><th>Désignation</th><th>Droit</th><th>Unité</th></tr></thead><tbody>
               {p.lignes.map(l => <tr key={l.code}><td className="mono" style={{ whiteSpace: 'nowrap' }}>{fmt(l.code)}</td><td>{l.libelle}</td><td style={{ whiteSpace: 'nowrap' }}><b>{pct(l.taux)}</b></td><td>{l.unite || '—'}</td></tr>)}
             </tbody></table></div>
-            <p className="x-ff-note">À ces droits s’ajoutent la TVA à l’importation (20 % au taux normal ; certains produits relèvent d’un taux réduit ou d’une exonération) et, sauf exonération, la taxe parafiscale à l’importation de 0,25 % (note n° D7106/16/ADII/100).</p>
+            <p className="x-ff-note">À ces droits s’ajoutent la TVA à l’importation (20 % au taux normal ; certains produits relèvent d’un taux réduit ou d’une exonération) et, sauf exonération, la taxe parafiscale à l’importation de 0,25 %, selon les dispositions réglementaires et procédures en vigueur.</p>
           </div>
 
           {p.decisions.length > 0 && (
