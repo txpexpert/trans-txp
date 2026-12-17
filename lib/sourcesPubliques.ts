@@ -73,6 +73,7 @@ const PHRASES_INTERDITES = [
   /\bRAG\b/,
   /(?:documents?|textes?|extraits?|passages?|sources?) (?:fournis|consultés|à ma disposition|dont je dispose)/i,
   /information non disponible/i,
+  /textes (?:disponibles|en notre possession|à notre disposition)/i,
   /(?:textes|documents|extraits|passages|sources)[^.!?]{0,40}\bne (?:précisent|mentionnent|contiennent|couvrent|permettent|traitent|abordent) pas/i,
   /aucun (?:texte|document|extrait|passage) (?:pertinent|trouvé|ne (?:traite|précise|mentionne))/i,
   /(?:données|informations?) (?:incomplètes|insuffisantes|manquantes)/i,
@@ -83,6 +84,7 @@ export function nettoyerReponse(texte: string): string {
   let t = retirerRefsNotes(texte)
     .replace(/\s*\((?:source|sources|voir|cf\.?)\s*:?\s*(?:https?:\/\/|www\.)[^)]*\)/gi, '')   // pas de mention d'internet
     .replace(/(?:https?:\/\/|www\.)\S+/g, '')
+    .replace(/,?\s*(?:à la date|en l['’]état|au vu|sur la base) des textes (?:disponibles|consultés|fournis)\s*,?/gi, ' ').replace(/ {2,}/g, ' ')
   t = t.split('\n').map(ligne => {
     if (!PHRASES_INTERDITES.some(r => r.test(ligne))) return ligne
     // retire les seules phrases fautives de la ligne
@@ -111,3 +113,35 @@ export const compterPassagesWeb = (t: string) => (String(t ?? '').match(/\[\[WEB
 export const CONSIGNES_DEVELOPPEMENT = `RÈGLES DE DÉVELOPPEMENT :
 - Développe chaque point par ses conditions d'application, ses exceptions et les démarches pratiques (autorité compétente, documents, délais, étapes), sans te répéter.
 - Évite tout remplissage inutile : pas de généralités, de reformulations ni de transitions creuses. La longueur indiquée est un objectif, pas une obligation : quand la matière ne permet pas de l'atteindre, reste dans une longueur cohérente et acceptable, plus courte, plutôt que de délayer.`
+
+/** Règles de rédaction d'un livrable final (réponse rapide et étude), remis au client sans relecture. */
+export const REGLES_LIVRABLE = `RÈGLES DU LIVRABLE FINAL :
+- Le texte est définitif et affirmatif : aucune mention « à vérifier », « à confirmer », « sous réserve », « il convient de vérifier », aucune invitation à contrôler l'exactitude de l'information, aucun avertissement final ni clause de non-responsabilité.
+- Fiabilité : n'écris que ce qui est établi avec précision. Une information incertaine, approximative ou contradictoire est omise du texte (pour une étude, signale-la seulement dans le bloc expert). N'écris jamais de fourchette ou d'alternative de chiffres (« 17,5 % ou 25 % ») que les textes ne donnent pas eux-mêmes.
+- Cohérence : aucune contradiction entre deux passages du texte ; une règle est énoncée une fois, au bon endroit.
+- Les recommandations pratiques adressées au client restent permises (démarches à accomplir, documents à réunir, autorités à saisir) ; elles portent sur son opération, jamais sur la fiabilité du texte.
+- Vocabulaire précis et professionnel : termes juridiques exacts, autorités désignées par leur nom complet à la première mention puis par leur sigle.`
+
+// Phrases propres à la relecture, à retirer de tout texte remis au client.
+const PHRASES_RELECTURE = [
+  /l['’]expert (?:est invité|devra|doit|pourra|vérifiera)/i,
+  /\b(?:au|du|le) relecteur\b/i,
+  /\b(?:reste |restent |sont |est )?à (?:vérifier|confirmer)\b/i,
+  /sous réserve (?:de (?:vérification|confirmation)|d['’]une vérification)/i,
+  /(?:il (?:convient|est recommandé|est conseillé) de |invité à )(?:vérifier|confirmer) (?:le taux exact|la liste exacte|les taux|l['’]exactitude|ces (?:informations|éléments|données))/i,
+  /(?:taux|liste) exact(?:e)? (?:et actualisée? )?(?:applicable|requise?)s? (?:directement )?auprès/i,
+]
+
+/** Texte remis au client : sans bloc expert, sans marques web, sans phrase de relecture. */
+export function pourClient(texte: string): string {
+  let t = String(texte ?? '').replace(/\[\[EXPERT\]\][\s\S]*?(?:\[\[\/EXPERT\]\]|$)/g, '')
+  t = retirerMarquesWeb(t)
+  t = t.split('\n').map(ligne => {
+    if (!PHRASES_RELECTURE.some(r => r.test(ligne))) return ligne
+    const phrases = ligne.match(/[^.!?]+[.!?]*\s*/g) || [ligne]
+    return phrases.filter(p => !PHRASES_RELECTURE.some(r => r.test(p))).join('').trimEnd()
+  }).join('\n')
+  return nettoyerReponse(t)
+}
+
+export const extraireBlocExpert = (t: string) => (String(t ?? '').match(/\[\[EXPERT\]\]([\s\S]*?)(?:\[\[\/EXPERT\]\]|$)/) || [])[1]?.trim() || ''

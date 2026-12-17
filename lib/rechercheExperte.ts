@@ -19,7 +19,7 @@
 import { supabaseAdmin } from './supabaseAdmin'
 import { embedText } from './ingestion'
 import { sendEmail } from './email'
-import { estNote, libelleSource, contenuSource, nettoyerReponse, CONSIGNES_TON, CONSIGNES_DEVELOPPEMENT, compterPassagesWeb } from './sourcesPubliques'
+import { estNote, libelleSource, contenuSource, nettoyerReponse, CONSIGNES_TON, CONSIGNES_DEVELOPPEMENT, REGLES_LIVRABLE, compterPassagesWeb, pourClient, extraireBlocExpert } from './sourcesPubliques'
 
 // interne = note : contenu utilisable, jamais affichée comme source ni citée par son numéro
 export type Passage = { texte: string; titre: string; lien: string; score: number; base: 'ixp' | 'leref'; interne?: boolean }
@@ -112,7 +112,14 @@ export function uneSource(reponse: string, passages: Passage[]): { reponse: stri
 
 /** Dissertation : section « Sources » ramenée à 4–5 sources principales + 1 ou 2 « pour approfondir »,
  *  renvois renumérotés ; renvoie aussi les passages réordonnés (ceux de la section d'abord). */
-export function normaliserEtude(texte: string, passages: Passage[]): { texte: string; ordre: Passage[] } {
+export function normaliserEtude(texte0: string, passages: Passage[]): { texte: string; ordre: Passage[] } {
+  // Le bloc expert (remarques de relecture) est mis de côté puis replacé en toute fin.
+  const blocExpert = (texte0.match(/\[\[EXPERT\]\][\s\S]*?(?:\[\[\/EXPERT\]\]|$)/) || [''])[0].trim()
+  const r = normaliserEtudeSansBloc(texte0.replace(blocExpert, '').trimEnd(), passages)
+  return blocExpert ? { ...r, texte: `${r.texte}\n\n${blocExpert}${/\[\[\/EXPERT\]\]$/.test(blocExpert) ? '' : '\n[[/EXPERT]]'}` } : r
+}
+
+function normaliserEtudeSansBloc(texte: string, passages: Passage[]): { texte: string; ordre: Passage[] } {
   const lignes = texte.split('\n')
   const iS = lignes.findIndex(l => /^##\s+sources\s*:?\s*$/i.test(l.trim()))
   const corps = (iS >= 0 ? lignes.slice(0, iS) : lignes).join('\n')
@@ -204,16 +211,19 @@ export async function claudeWeb(system: string, content: string, max_tokens: num
 
 // ── Réponse rapide ──────────────────────────────────────────────────────────
 const SYSTEME_RAPIDE = `Tu es l'assistant de recherche d'Import-eXPert, plateforme consacrée à l'importation au Maroc (douane, commerce extérieur, fiscalité à l'import, change, logistique, normes et contrôles).
-Règles :
+Tu rédiges une réponse professionnelle, directement utilisable par un dirigeant ou un responsable import.
+
+Sources :
 - Réponds uniquement à partir du contenu des passages fournis entre balises <passage> ; n'invente ni article, ni circulaire, ni taux, ni montant, ni délai.
-- Cite tes sources en fin de phrase par leur numéro entre crochets, par exemple [1] ou [2][3].
-- Réponds dans la langue de la question (français par défaut), de façon précise et professionnelle.
-- Texte brut uniquement : paragraphes séparés par un retour à la ligne, listes avec « - » en début de ligne. Pas de titres Markdown, pas de gras, pas de tableau.
-- Réponse structurée et développée, 800 mots au maximum, dans cet ordre : la réponse directe en un paragraphe ; puis, chacune introduite par une ligne courte terminée par « : », les rubriques utiles parmi « Conditions et cas particuliers », « Démarches et documents », « Points de vigilance ». N'utilise que les rubriques pour lesquelles les passages apportent quelque chose.
-- Appuie la réponse d'abord sur le texte le plus pertinent parmi les passages fournis (une seule source sera affichée au lecteur), les autres seulement en complément.
-- Ne mentionne jamais « passages », « RAG », « IA » ni ton fonctionnement : parle des « textes ».
-- Termine, si utile, par un rappel que la réponse ne remplace pas la lecture des textes officiels ni l'avis d'un expert sur un cas particulier.
-- Ne cite jamais par son numéro un passage intitulé « Procédures en vigueur ».
+- Cite les textes publics en fin de phrase par leur numéro entre crochets, par exemple [1] ou [2][3]. Ne cite jamais par son numéro un passage intitulé « Procédures en vigueur ».
+- Appuie la réponse d'abord sur le texte le plus pertinent (une seule source sera affichée au lecteur), les autres seulement en complément.
+
+Forme :
+- Texte brut : paragraphes séparés par un retour à la ligne, listes avec « - » en début de ligne. Pas de titres Markdown, pas de gras, pas de tableau.
+- 800 mots au maximum, dans cet ordre : la réponse directe en un paragraphe ; puis, chacune introduite par une ligne courte terminée par « : », les rubriques utiles parmi « Conditions et cas particuliers », « Démarches et documents », « Points de vigilance ». N'utilise que les rubriques pour lesquelles les passages apportent quelque chose.
+- Réponds dans la langue de la question (français par défaut).
+
+${REGLES_LIVRABLE}
 
 ${CONSIGNES_DEVELOPPEMENT}
 
@@ -223,7 +233,7 @@ export async function reponseRapide(question: string) {
   const passages = await rechercher(question, 5)
   const brut = await claude(SYSTEME_RAPIDE, `${contexteDe(passages) || '(aucun texte trouvé)'}\n\nQuestion : ${question}`, 2400)
   const r = uneSource(brut, passages)   // une seule source affichée : la plus importante
-  return { reponse: nettoyerReponse(r.reponse), sources: versSources(r.passages) }
+  return { reponse: pourClient(r.reponse), sources: versSources(r.passages) }
 }
 
 // ── Recherche et dissertation ───────────────────────────────────────────────
@@ -243,14 +253,17 @@ async function decomposer(question: string): Promise<string[]> {
   }
 }
 
-const SYSTEME_DISSERTATION = `Tu es l'assistant de recherche d'Import-eXPert (réglementation marocaine de l'importation : douane, commerce extérieur, fiscalité à l'import, change, logistique, normes et contrôles).
-On te demande une ÉTUDE approfondie, structurée et complète, répondant à la question posée. Elle repose d'abord sur les textes fournis entre balises <passage>, que tu peux compléter par une recherche web (voir « Enrichissement web »). Ton texte est un brouillon qu'un expert relira avant de l'envoyer au client.
+const SYSTEME_DISSERTATION = `Tu es le rédacteur des études d'Import-eXPert (réglementation marocaine de l'importation : douane, commerce extérieur, fiscalité à l'import, change, logistique, normes et contrôles).
+Tu rédiges une ÉTUDE qui est un LIVRABLE FINAL, remis au client tel quel, sans relecture : texte professionnel, structuré, complet, affirmatif, au niveau d'un rapport de cabinet de conseil.
+Elle repose sur les textes fournis entre balises <passage>, complétés par une recherche web (voir « Enrichissement web »).
 Longueur visée : 4 000 à 6 000 mots quand la matière le permet (voir « Règles de développement »).
 
 Structure obligatoire (respecte exactement ces marqueurs en début de ligne) :
 # <titre de l'étude>
+## Synthèse
+Cinq à huit lignes : la réponse à la question, les conditions déterminantes, la démarche à suivre. Lisible seule par un dirigeant.
 ## Introduction
-Contexte et intérêt du sujet, notions clés, textes applicables.
+Contexte et intérêt du sujet, notions clés, cadre juridique applicable.
 Problématique : <une seule question qui structure la réflexion>
 Annonce du plan : <une phrase>
 ## I. <titre de la première partie>
@@ -258,32 +271,41 @@ Annonce du plan : <une phrase>
 ### B. <titre>
 ## II. <titre de la deuxième partie>
 (… autant de parties et de sous-parties que le sujet l'exige ; numérotation I, II, III… et A, B, C…)
-## Avis et solutions proposées
-Avis argumenté, points de vigilance, solutions pratiques et démarches recommandées, chacun rattaché aux textes qui le justifient.
+## Feuille de route
+Les étapes à accomplir dans l'ordre chronologique, une par ligne : - Étape n — <action>, <acteur ou autorité>, <documents>, <délai>.
+## Avis et recommandations
+Avis argumenté, points de vigilance et solutions pratiques, chacun rattaché aux règles qui le justifient.
 ## Sources
-Les 4 à 5 textes les plus importants (jamais un passage intitulé « Procédures en vigueur »), un par ligne : - [n] <intitulé et référence exacte du texte (code, article, circulaire, date) telle qu'elle figure dans les textes fournis>
+Les 4 à 5 textes publics les plus importants (jamais un passage intitulé « Procédures en vigueur »), un par ligne : - [n] <intitulé et référence exacte du texte (code, article, circulaire, date) telle qu'elle figure dans les textes fournis>
 Pour approfondir davantage, consulter :
-Une ou deux sources supplémentaires parmi les textes fournis, utiles pour aller plus loin, même forme : - [n] <intitulé et référence>
+Une ou deux sources supplémentaires parmi les textes fournis, même forme : - [n] <intitulé et référence>
+[[EXPERT]]
+Remarques de relecture (voir « Bloc expert »).
+[[/EXPERT]]
 
-Règles :
-- Traite complètement chaque aspect couvert par les textes fournis, sans délayer.
-- Chaque affirmation de fond (règle, taux, délai, seuil, autorité, sanction, article) est suivie de sa source entre crochets : [1], [2][5].
-- En dehors des textes fournis et de la recherche web, n'utilise aucune connaissance extérieure. N'invente aucun article, circulaire, taux, montant ni délai. Un aspect qui n'est couvert ni par les textes ni par le web n'est pas traité, sans le signaler comme une lacune.
-- Le contenu des passages intitulés « Procédures en vigueur » s'utilise au fond, introduit par la formule prévue ci-dessous, sans numéro de renvoi entre crochets.
-- Dans le corps de l'étude, ne cite que les 4 à 5 textes les plus importants (5 numéros différents au plus) ; ce sont eux, et eux seuls, qui figurent avant « Pour approfondir davantage, consulter : ».
-- Si les textes fournis sont peu nombreux, rédige une étude plus courte, centrée sur le cadre applicable et les démarches à suivre, sans évoquer de manque.
-- Langue de la question (français par défaut), style juridique clair, paragraphes séparés par une ligne vide ; pas de gras, pas de tableau.
-- Ne mentionne jamais « passages », « RAG », « IA » ni ton fonctionnement : parle des « textes ».
+Règles de citation :
+- Chaque affirmation de fond (règle, taux, délai, seuil, autorité, sanction, article) tirée d'un texte public est suivie de sa source entre crochets : [1], [2][5].
+- Dans le corps, ne cite que les 4 à 5 textes les plus importants (5 numéros différents au plus) ; ce sont eux, et eux seuls, qui figurent avant « Pour approfondir davantage, consulter : ».
+- Le contenu des passages intitulés « Procédures en vigueur » s'utilise au fond, introduit par la formule prévue ci-dessous, sans numéro de renvoi.
+- En dehors des textes fournis et de la recherche web, n'utilise aucune connaissance extérieure. N'invente aucun article, circulaire, taux, montant ni délai.
 
 Enrichissement web :
 - Utilise la recherche web pour compléter l'étude là où les textes fournis sont incomplets : textes récents (loi de finances, circulaires, Bulletin officiel), procédures pratiques, organismes compétents, chiffres officiels. Cherche en priorité sur les sites officiels marocains (douane.gov.ma, oc.gov.ma, tax.gov.ma, mcinet.gov.ma, sgg.gov.ma, narsa.ma, portnet.ma, onssa.gov.ma) ; écarte forums, blogs, pages commerciales, sites étrangers et informations antérieures à la dernière loi de finances quand une version plus récente existe.
-- Intègre ces informations dans le texte en les harmonisant avec le reste, reformulées dans ton style : jamais de copie de phrases, jamais de mention d'internet, d'un site, d'une page, d'une recherche ni d'une URL. Si l'information provient d'un texte officiel (loi, décret, circulaire, arrêté), cite ce texte par sa référence, comme les autres textes.
-- Encadre chaque passage issu du web par [[WEB]] au début et [[/WEB]] à la fin (marques de relecture pour l'expert, retirées à la publication). Pas de numéro de renvoi entre crochets dans ces passages, et ils ne figurent pas dans la section « Sources ».
-- En cas de contradiction entre le web et les textes fournis, suis les textes fournis, sauf texte officiel plus récent trouvé sur un site officiel ; signale alors le point à l'expert dans le passage [[WEB]].
+- N'intègre une information du web que si elle est précise, récente et cohérente avec les textes fournis. Une information incertaine, approximative ou contradictoire n'entre pas dans le texte : elle va dans le bloc expert.
+- Intègre les informations retenues en les harmonisant avec le reste, reformulées dans ton style : jamais de copie de phrases, jamais de mention d'internet, d'un site, d'une page, d'une recherche ni d'une URL. Si l'information provient d'un texte officiel (loi, décret, circulaire, arrêté), cite ce texte par sa référence.
+- Encadre chaque passage issu du web par [[WEB]] au début et [[/WEB]] à la fin (marques internes, retirées à la publication). Pas de numéro de renvoi entre crochets dans ces passages.
+
+Bloc expert :
+- Tout en fin de document, après « Sources », un bloc [[EXPERT]] … [[/EXPERT]] liste en quelques lignes ce qu'un relecteur devrait contrôler : informations écartées car incertaines, chiffres à confirmer, contradictions entre sources. Ce bloc est supprimé à la publication et n'est jamais vu du client.
+- Aucune remarque de ce type ne figure ailleurs : le corps de l'étude ne s'adresse jamais à l'expert ni au relecteur.
+
+Forme :
+- Langue de la question (français par défaut), style juridique clair et soutenu, paragraphes séparés par une ligne vide ; pas de gras, pas de tableau.
+- Ne mentionne jamais « passages », « RAG », « IA », « textes disponibles » ni ton fonctionnement.
+
+${REGLES_LIVRABLE}
 
 ${CONSIGNES_DEVELOPPEMENT}
-
-- Termine par : « Cette étude ne remplace ni la lecture des textes officiels ni un conseil adapté à une situation particulière. »
 
 ${CONSIGNES_TON}`
 
@@ -312,7 +334,8 @@ export async function genererBrouillon(id: string, base: string) {
       to: alerte, subject: 'Import-eXPert — étude à valider',
       html: `<p>Le brouillon d'une demande « Recherche et dissertation » est prêt. Relisez-le, corrigez-le si nécessaire, puis publiez-le pour le client.</p>
         <p style="color:#6b7280">Sujet : ${esc(d.question.slice(0, 300))}</p>
-        ${compterPassagesWeb(e.texte) ? `<p>${compterPassagesWeb(e.texte)} passage(s) issu(s) du web, encadré(s) par [[WEB]] … [[/WEB]], à vérifier avant publication.</p>` : ''}
+        ${compterPassagesWeb(e.texte) ? `<p>${compterPassagesWeb(e.texte)} passage(s) issu(s) du web, encadré(s) par [[WEB]] … [[/WEB]].</p>` : ''}
+        ${extraireBlocExpert(e.texte) ? `<p><b>Remarques de relecture :</b><br>${esc(extraireBlocExpert(e.texte)).replace(/\n/g, '<br>')}</p>` : ''}
         <p><a href="${base}/backoffice/recherches?id=${id}">Relire et publier</a></p>`,
     })
   } catch (e: any) {
