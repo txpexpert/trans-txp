@@ -9,10 +9,11 @@ import { compteAbonne } from '../../lib/compteAbonne'
 import { supabaseAdmin } from '../../lib/supabaseAdmin'
 import { siteUrl } from '../../lib/adminAuth'
 import { reponseRapide, genererBrouillon, enArrierePlan, vueClient, visible } from '../../lib/rechercheExperte'
+import { retirerMarquesWeb } from '../../lib/sourcesPubliques'
 import { liensTextes } from '../../lib/textesOfficiels'
 import { numerosCites } from '../../lib/textesLiens'
 
-export const config = { maxDuration: 300 }
+export const config = { maxDuration: 800 }   // études longues avec recherche web
 
 const uuid = (v: any) => /^[0-9a-f-]{36}$/i.test(String(v || ''))
 const compteurs = new Map<string, number[]>()
@@ -47,7 +48,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       if (!d) return res.status(404).json({ error: 'Demande introuvable' })
       const v = visible(d)
       if (v && !d.lue_at) await db.from('recherches_expertes').update({ lue_at: new Date().toISOString() }).eq('id', id)
-      return res.status(200).json({ ...vueClient(d), reponse: v && d.statut === 'publiee' ? d.reponse : null, sources: v && d.statut === 'publiee' ? d.sources : [] })
+      return res.status(200).json({ ...vueClient(d), reponse: v && d.statut === 'publiee' ? retirerMarquesWeb(d.reponse) : null, sources: v && d.statut === 'publiee' ? d.sources : [] })
     }
     const { data } = await db.from('recherches_expertes').select('id, question, statut, note_client, created_at, publie_at, lue_at, visible_apres')
       .eq('user_id', c.id).order('created_at', { ascending: false }).limit(50)
