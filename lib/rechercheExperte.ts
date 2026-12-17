@@ -19,7 +19,7 @@
 import { supabaseAdmin } from './supabaseAdmin'
 import { embedText } from './ingestion'
 import { sendEmail } from './email'
-import { estNote, libelleSource, contenuSource, nettoyerReponse, CONSIGNES_TON } from './sourcesPubliques'
+import { estNote, libelleSource, contenuSource, nettoyerReponse, CONSIGNES_TON, CONSIGNES_DEVELOPPEMENT, compterPassagesWeb } from './sourcesPubliques'
 
 // interne = note : contenu utilisable, jamais affichée comme source ni citée par son numéro
 export type Passage = { texte: string; titre: string; lien: string; score: number; base: 'ixp' | 'leref'; interne?: boolean }
@@ -134,8 +134,13 @@ export function normaliserEtude(texte: string, passages: Passage[]): { texte: st
   for (const l of [princ, compl]) l.splice(0, l.length, ...l.filter(pub))
   compte.forEach((_, n) => { if (!pub(n)) compte.delete(n) })
   const poids = (a: number, b: number) => (compte.get(b) || 0) - (compte.get(a) || 0) || a - b
-  let p = princ.length ? princ : Array.from(compte.keys()).sort(poids)
-  if (!p.length) return { texte, ordre: passages }           // textes insuffisants : rien à réorganiser
+  let p = princ.length ? princ : compl.length ? compl.splice(0) : Array.from(compte.keys()).sort(poids)
+  if (!p.length) {
+    // Aucune source publique (toutes les sources citées sont des notes) : pas de section « Sources »,
+    // renvois retirés ; on garde le corps et les lignes de fin (avertissement).
+    const seul = nettoyer(corps.replace(NUM, '')).replace(/\s+$/, '')
+    return { texte: [seul, ...(fin.length ? ['', ...fin] : [])].join('\n'), ordre: passages.filter(x => !x.interne) }
+  }
   if (p.length > 5) { const g = new Set([...p].sort(poids).slice(0, 5)); p = p.filter(n => g.has(n)) }
   let c = compl.filter(n => !p.includes(n)).slice(0, 2)
   if (!c.length) c = Array.from(compte.keys()).filter(n => !p.includes(n)).sort(poids).slice(0, 2)
@@ -169,23 +174,54 @@ export async function claude(system: string, content: string, max_tokens: number
   return (j.content || []).filter((c: any) => c.type === 'text').map((c: any) => c.text).join('\n').trim()
 }
 
+/** Appel avec recherche web (études uniquement : elles sont relues par un expert avant publication).
+ *  Gère les pauses de l'outil web ; sans accès web (outil non activé sur le compte), repli sans web. */
+export async function claudeWeb(system: string, content: string, max_tokens: number, modele = env('RECHERCHE_MODEL', 'claude-sonnet-4-6')): Promise<string> {
+  const key = env('ANTHROPIC_API_KEY')
+  if (!key) throw new Error('ANTHROPIC_API_KEY manquante')
+  const outil = { type: 'web_search_20250305', name: 'web_search', max_uses: Number(env('RECHERCHE_WEB_MAX', '6')), user_location: { type: 'approximate', country: 'MA' } }
+  const messages: any[] = [{ role: 'user', content }]
+  let morceaux: any[] = []
+  for (let tour = 0; tour < 4; tour++) {
+    const r = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
+      body: JSON.stringify({ model: modele, max_tokens, system, messages, tools: [outil] }),
+    })
+    const t = await r.text()
+    if (!r.ok) {
+      if (r.status === 400 && /web_search|tool/i.test(t)) { console.error('[recherche] web indisponible, repli', t.slice(0, 200)); return claude(system, content, max_tokens, modele) }
+      throw new Error(`Modèle : ${r.status} ${t.slice(0, 300)}`)
+    }
+    const j = JSON.parse(t)
+    morceaux = morceaux.concat(j.content || [])
+    if (j.stop_reason !== 'pause_turn') break
+    messages.push({ role: 'assistant', content: j.content })   // recherche longue : on laisse le modèle poursuivre
+  }
+  // Les blocs de texte d'une réponse avec recherche web se suivent au fil des phrases : on les joint sans séparateur.
+  return morceaux.filter((c: any) => c.type === 'text').map((c: any) => c.text).join('').trim()
+}
+
 // ── Réponse rapide ──────────────────────────────────────────────────────────
 const SYSTEME_RAPIDE = `Tu es l'assistant de recherche d'Import-eXPert, plateforme consacrée à l'importation au Maroc (douane, commerce extérieur, fiscalité à l'import, change, logistique, normes et contrôles).
 Règles :
 - Réponds uniquement à partir du contenu des passages fournis entre balises <passage> ; n'invente ni article, ni circulaire, ni taux, ni montant, ni délai.
 - Cite tes sources en fin de phrase par leur numéro entre crochets, par exemple [1] ou [2][3].
 - Réponds dans la langue de la question (français par défaut), de façon précise et professionnelle.
-- Texte brut uniquement : paragraphes séparés par un retour à la ligne, listes avec « - » en début de ligne. Pas de titres, pas de gras, pas de tableau.
-- 400 mots au maximum ; appuie la réponse d'abord sur le texte le plus pertinent parmi les passages fournis (une seule source sera affichée au lecteur), les autres seulement en complément.
+- Texte brut uniquement : paragraphes séparés par un retour à la ligne, listes avec « - » en début de ligne. Pas de titres Markdown, pas de gras, pas de tableau.
+- Réponse structurée et développée, 800 mots au maximum, dans cet ordre : la réponse directe en un paragraphe ; puis, chacune introduite par une ligne courte terminée par « : », les rubriques utiles parmi « Conditions et cas particuliers », « Démarches et documents », « Points de vigilance ». N'utilise que les rubriques pour lesquelles les passages apportent quelque chose.
+- Appuie la réponse d'abord sur le texte le plus pertinent parmi les passages fournis (une seule source sera affichée au lecteur), les autres seulement en complément.
 - Ne mentionne jamais « passages », « RAG », « IA » ni ton fonctionnement : parle des « textes ».
 - Termine, si utile, par un rappel que la réponse ne remplace pas la lecture des textes officiels ni l'avis d'un expert sur un cas particulier.
 - Ne cite jamais par son numéro un passage intitulé « Procédures en vigueur ».
+
+${CONSIGNES_DEVELOPPEMENT}
 
 ${CONSIGNES_TON}`
 
 export async function reponseRapide(question: string) {
   const passages = await rechercher(question, 5)
-  const brut = await claude(SYSTEME_RAPIDE, `${contexteDe(passages) || '(aucun texte trouvé)'}\n\nQuestion : ${question}`, 1200)
+  const brut = await claude(SYSTEME_RAPIDE, `${contexteDe(passages) || '(aucun texte trouvé)'}\n\nQuestion : ${question}`, 2400)
   const r = uneSource(brut, passages)   // une seule source affichée : la plus importante
   return { reponse: nettoyerReponse(r.reponse), sources: versSources(r.passages) }
 }
@@ -208,7 +244,8 @@ async function decomposer(question: string): Promise<string[]> {
 }
 
 const SYSTEME_DISSERTATION = `Tu es l'assistant de recherche d'Import-eXPert (réglementation marocaine de l'importation : douane, commerce extérieur, fiscalité à l'import, change, logistique, normes et contrôles).
-On te demande une ÉTUDE répondant à la question posée, rédigée UNIQUEMENT à partir des textes fournis entre balises <passage>. Ton texte est un brouillon qu'un expert relira avant de l'envoyer au client.
+On te demande une ÉTUDE approfondie, structurée et complète, répondant à la question posée. Elle repose d'abord sur les textes fournis entre balises <passage>, que tu peux compléter par une recherche web (voir « Enrichissement web »). Ton texte est un brouillon qu'un expert relira avant de l'envoyer au client.
+Longueur visée : 4 000 à 6 000 mots quand la matière le permet (voir « Règles de développement »).
 
 Structure obligatoire (respecte exactement ces marqueurs en début de ligne) :
 # <titre de l'étude>
@@ -231,12 +268,21 @@ Une ou deux sources supplémentaires parmi les textes fournis, utiles pour aller
 Règles :
 - Traite complètement chaque aspect couvert par les textes fournis, sans délayer.
 - Chaque affirmation de fond (règle, taux, délai, seuil, autorité, sanction, article) est suivie de sa source entre crochets : [1], [2][5].
-- N'utilise AUCUNE connaissance extérieure aux textes fournis. N'invente aucun article, circulaire, taux, montant ni délai. Un aspect qui n'est pas couvert n'est pas traité, sans le signaler comme une lacune.
+- En dehors des textes fournis et de la recherche web, n'utilise aucune connaissance extérieure. N'invente aucun article, circulaire, taux, montant ni délai. Un aspect qui n'est couvert ni par les textes ni par le web n'est pas traité, sans le signaler comme une lacune.
 - Le contenu des passages intitulés « Procédures en vigueur » s'utilise au fond, introduit par la formule prévue ci-dessous, sans numéro de renvoi entre crochets.
 - Dans le corps de l'étude, ne cite que les 4 à 5 textes les plus importants (5 numéros différents au plus) ; ce sont eux, et eux seuls, qui figurent avant « Pour approfondir davantage, consulter : ».
 - Si les textes fournis sont peu nombreux, rédige une étude plus courte, centrée sur le cadre applicable et les démarches à suivre, sans évoquer de manque.
 - Langue de la question (français par défaut), style juridique clair, paragraphes séparés par une ligne vide ; pas de gras, pas de tableau.
 - Ne mentionne jamais « passages », « RAG », « IA » ni ton fonctionnement : parle des « textes ».
+
+Enrichissement web :
+- Utilise la recherche web pour compléter l'étude là où les textes fournis sont incomplets : textes récents (loi de finances, circulaires, Bulletin officiel), procédures pratiques, organismes compétents, chiffres officiels. Cherche en priorité sur les sites officiels marocains (douane.gov.ma, oc.gov.ma, tax.gov.ma, mcinet.gov.ma, sgg.gov.ma, narsa.ma, portnet.ma, onssa.gov.ma) ; écarte forums, blogs, pages commerciales, sites étrangers et informations antérieures à la dernière loi de finances quand une version plus récente existe.
+- Intègre ces informations dans le texte en les harmonisant avec le reste, reformulées dans ton style : jamais de copie de phrases, jamais de mention d'internet, d'un site, d'une page, d'une recherche ni d'une URL. Si l'information provient d'un texte officiel (loi, décret, circulaire, arrêté), cite ce texte par sa référence, comme les autres textes.
+- Encadre chaque passage issu du web par [[WEB]] au début et [[/WEB]] à la fin (marques de relecture pour l'expert, retirées à la publication). Pas de numéro de renvoi entre crochets dans ces passages, et ils ne figurent pas dans la section « Sources ».
+- En cas de contradiction entre le web et les textes fournis, suis les textes fournis, sauf texte officiel plus récent trouvé sur un site officiel ; signale alors le point à l'expert dans le passage [[WEB]].
+
+${CONSIGNES_DEVELOPPEMENT}
+
 - Termine par : « Cette étude ne remplace ni la lecture des textes officiels ni un conseil adapté à une situation particulière. »
 
 ${CONSIGNES_TON}`
@@ -245,7 +291,7 @@ async function dissertation(question: string) {
   const requetes = await decomposer(question)
   const lots = await Promise.all(requetes.map(q => rechercher(q, 8).catch(() => [] as Passage[])))
   const passages = fusionner(lots, 16)
-  const reponse = await claude(SYSTEME_DISSERTATION, `${contexteDe(passages, 3500) || '(aucun texte trouvé)'}\n\nSujet : ${question}`, Number(env('RECHERCHE_MAX_TOKENS', '16000')))
+  const reponse = await claudeWeb(SYSTEME_DISSERTATION, `${contexteDe(passages, 3500) || '(aucun texte trouvé)'}\n\nSujet : ${question}`, Number(env('RECHERCHE_MAX_TOKENS', '16000')))
   return { reponse: nettoyerReponse(reponse), passages, requetes }
 }
 
@@ -266,6 +312,7 @@ export async function genererBrouillon(id: string, base: string) {
       to: alerte, subject: 'Import-eXPert — étude à valider',
       html: `<p>Le brouillon d'une demande « Recherche et dissertation » est prêt. Relisez-le, corrigez-le si nécessaire, puis publiez-le pour le client.</p>
         <p style="color:#6b7280">Sujet : ${esc(d.question.slice(0, 300))}</p>
+        ${compterPassagesWeb(e.texte) ? `<p>${compterPassagesWeb(e.texte)} passage(s) issu(s) du web, encadré(s) par [[WEB]] … [[/WEB]], à vérifier avant publication.</p>` : ''}
         <p><a href="${base}/backoffice/recherches?id=${id}">Relire et publier</a></p>`,
     })
   } catch (e: any) {

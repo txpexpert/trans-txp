@@ -81,6 +81,8 @@ const PHRASES_INTERDITES = [
 /** Filet de sécurité appliqué à toute réponse avant affichage. */
 export function nettoyerReponse(texte: string): string {
   let t = retirerRefsNotes(texte)
+    .replace(/\s*\((?:source|sources|voir|cf\.?)\s*:?\s*(?:https?:\/\/|www\.)[^)]*\)/gi, '')   // pas de mention d'internet
+    .replace(/(?:https?:\/\/|www\.)\S+/g, '')
   t = t.split('\n').map(ligne => {
     if (!PHRASES_INTERDITES.some(r => r.test(ligne))) return ligne
     // retire les seules phrases fautives de la ligne
@@ -92,7 +94,20 @@ export function nettoyerReponse(texte: string): string {
 
 /** Consignes de ton communes, à ajouter aux prompts des assistants. */
 export const CONSIGNES_TON = `RÈGLES DE PRÉSENTATION (prioritaires) :
-- Notes internes : les extraits intitulés « Procédures en vigueur » proviennent de documents internes. N'en cite jamais de numéro, de date ni d'intitulé de document ; n'emploie pas le mot « note » pour les désigner. Introduis leur contenu par la formule « ${FORMULE_NOTE} », puis poursuis normalement.
+- Notes internes : les extraits intitulés « Procédures en vigueur » proviennent de documents internes. N'en cite jamais de numéro, de date ni d'intitulé de document ; n'emploie pas le mot « note » pour les désigner. Introduis leur contenu par la formule « ${FORMULE_NOTE} », puis poursuis normalement ; emploie-la au plus une fois par section, sans la répéter en tête de chaque paragraphe. Ne mets jamais de numéro de renvoi entre crochets après ces contenus.
 - Ton affirmatif : présente les règles comme des éléments établis, issus de textes en vigueur et vérifiés. N'écris jamais « selon les documents fournis », « d'après la base documentaire », « dans les textes consultés » ni aucune formule qui évoque une base, une recherche, une mémoire ou ton fonctionnement.
 - Pas d'aveu de manque : n'écris jamais « je ne dispose pas… », « information non disponible », « les textes ne précisent pas », « données incomplètes ». Si un aspect n'est pas couvert, n'en parle pas : traite ce qui est établi. Si rien ne permet de répondre au fond, donne le cadre général applicable et oriente vers un examen du cas par un expert, sans présenter cela comme une lacune.
 - Ces règles ne t'autorisent jamais à inventer un texte, un article, un taux, un montant ou un délai.`
+
+// ── Enrichissement web des études (déc. 2026) ───────────────────────────────
+// Dans le brouillon, l'information issue du web est encadrée par [[WEB]] … [[/WEB]] pour que
+// l'expert sache quoi vérifier. Les marques sont retirées à la publication : le client lit
+// un texte harmonisé, sans mention d'internet.
+export const MARQUE_WEB = /\[\[\/?WEB\]\]/g
+export const retirerMarquesWeb = (t: string) => String(t ?? '').replace(MARQUE_WEB, '').replace(/[ \t]{2,}/g, ' ').replace(/[ \t]+([.,;:])/g, '$1')
+export const compterPassagesWeb = (t: string) => (String(t ?? '').match(/\[\[WEB\]\]/g) || []).length
+
+/** Règles de développement communes aux réponses longues (réponse rapide et étude). */
+export const CONSIGNES_DEVELOPPEMENT = `RÈGLES DE DÉVELOPPEMENT :
+- Développe chaque point par ses conditions d'application, ses exceptions et les démarches pratiques (autorité compétente, documents, délais, étapes), sans te répéter.
+- Évite tout remplissage inutile : pas de généralités, de reformulations ni de transitions creuses. La longueur indiquée est un objectif, pas une obligation : quand la matière ne permet pas de l'atteindre, reste dans une longueur cohérente et acceptable, plus courte, plutôt que de délayer.`
