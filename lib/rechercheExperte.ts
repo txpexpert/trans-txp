@@ -134,8 +134,13 @@ export function normaliserEtude(texte: string, passages: Passage[]): { texte: st
   for (const l of [princ, compl]) l.splice(0, l.length, ...l.filter(pub))
   compte.forEach((_, n) => { if (!pub(n)) compte.delete(n) })
   const poids = (a: number, b: number) => (compte.get(b) || 0) - (compte.get(a) || 0) || a - b
-  let p = princ.length ? princ : Array.from(compte.keys()).sort(poids)
-  if (!p.length) return { texte, ordre: passages }           // textes insuffisants : rien à réorganiser
+  let p = princ.length ? princ : compl.length ? compl.splice(0) : Array.from(compte.keys()).sort(poids)
+  if (!p.length) {
+    // Aucune source publique (toutes les sources citées sont des notes) : pas de section « Sources »,
+    // renvois retirés ; on garde le corps et les lignes de fin (avertissement).
+    const seul = nettoyer(corps.replace(NUM, '')).replace(/\s+$/, '')
+    return { texte: [seul, ...(fin.length ? ['', ...fin] : [])].join('\n'), ordre: passages.filter(x => !x.interne) }
+  }
   if (p.length > 5) { const g = new Set([...p].sort(poids).slice(0, 5)); p = p.filter(n => g.has(n)) }
   let c = compl.filter(n => !p.includes(n)).slice(0, 2)
   if (!c.length) c = Array.from(compte.keys()).filter(n => !p.includes(n)).sort(poids).slice(0, 2)
