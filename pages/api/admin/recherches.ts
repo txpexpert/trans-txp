@@ -3,7 +3,7 @@
 //   GET  ?id=…                fiche complète
 //   POST { action: 'enregistrer' | 'publier' | 'rejeter' | 'regenerer' | 'supprimer', id, texte?, note? }
 import type { NextApiRequest, NextApiResponse } from 'next'
-import { COOKIE_NAME, readToken, verifyToken, siteUrl } from '../../../lib/adminAuth'
+import { COOKIE_NAME, readToken, verifyToken, siteUrl, siteUrlEmail } from '../../../lib/adminAuth'
 import { supabaseAdmin } from '../../../lib/supabaseAdmin'
 import { avisSiVisible, genererBrouillon, enArrierePlan } from '../../../lib/rechercheExperte'
 import { pourClient } from '../../../lib/sourcesPubliques'
@@ -15,7 +15,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (!verifyToken(req.cookies[COOKIE_NAME])) return res.status(401).json({ error: 'Non autorisé' })
   const admin = readToken(req.cookies[COOKIE_NAME])
   const db = supabaseAdmin()
-  const base = siteUrl(req)
+  const base = siteUrlEmail(req)
   res.setHeader('Cache-Control', 'no-store')
 
   if (req.method === 'GET') {

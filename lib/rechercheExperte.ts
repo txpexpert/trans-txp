@@ -336,7 +336,7 @@ export async function genererBrouillon(id: string, base: string) {
         <p style="color:#6b7280">Sujet : ${esc(d.question.slice(0, 300))}</p>
         ${compterPassagesWeb(e.texte) ? `<p>${compterPassagesWeb(e.texte)} passage(s) issu(s) du web, encadré(s) par [[WEB]] … [[/WEB]].</p>` : ''}
         ${extraireBlocExpert(e.texte) ? `<p><b>Remarques de relecture :</b><br>${esc(extraireBlocExpert(e.texte)).replace(/\n/g, '<br>')}</p>` : ''}
-        <p><a href="${base}/backoffice/recherches?id=${id}">Relire et publier</a></p>`,
+        <p><a href="${base}/api/admin/acces-direct?suite=${encodeURIComponent('/backoffice/recherches?id=' + id)}">Relire et publier</a></p>`,
     })
   } catch (e: any) {
     console.error('[recherche] génération', id, e?.message)
