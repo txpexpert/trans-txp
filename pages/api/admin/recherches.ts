@@ -1,7 +1,7 @@
 // pages/api/admin/recherches.ts — relecture et publication des demandes « Recherche et dissertation »
 //   GET  ?statut=…            liste (100 dernières)
 //   GET  ?id=…                fiche complète
-//   POST { action: 'enregistrer' | 'publier' | 'rejeter' | 'regenerer', id, texte?, note? }
+//   POST { action: 'enregistrer' | 'publier' | 'rejeter' | 'regenerer' | 'supprimer', id, texte?, note? }
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { COOKIE_NAME, readToken, verifyToken, siteUrl } from '../../../lib/adminAuth'
 import { supabaseAdmin } from '../../../lib/supabaseAdmin'
@@ -40,14 +40,24 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const note = String(req.body?.note ?? '').trim() || null
 
   if (action === 'enregistrer') {
-    await db.from('recherches_expertes').update({ brouillon: texte }).eq('id', id).in('statut', ['a_valider', 'publiee'])
+    // Modification du texte rédigé, quel que soit l'état (sauf pendant la rédaction automatique).
+    // Une étude déjà publiée n'est pas modifiée chez le client tant qu'elle n'est pas republiée.
+    const { data } = await db.from('recherches_expertes').update({ brouillon: texte, note_client: note }).eq('id', id).neq('statut', 'generation').select('id')
+    if (!data?.length) return res.status(409).json({ error: 'Rédaction en cours : réessayez dans quelques minutes' })
+    return res.status(200).json({ ok: true })
+  }
+  if (action === 'supprimer') {
+    // Suppression définitive (le client ne la voit plus dans « Mon espace »).
+    const { data } = await db.from('recherches_expertes').delete().eq('id', id).select('id')
+    if (!data?.length) return res.status(404).json({ error: 'Demande introuvable' })
+    console.log('[recherches] supprimée', id, 'par', admin?.email || 'admin')
     return res.status(200).json({ ok: true })
   }
   if (action === 'publier') {
     if (texte.length < 50) return res.status(400).json({ error: 'Texte trop court pour être publié' })
     const { data } = await db.from('recherches_expertes').update({
       statut: 'publiee', brouillon: texte, reponse: pourClient(texte), note_client: note, publie_at: new Date().toISOString(), publie_par: admin?.email || 'admin', lue_at: null,
-    }).eq('id', id).in('statut', ['a_valider', 'publiee']).select('*')
+    }).eq('id', id).in('statut', ['a_valider', 'publiee', 'erreur', 'rejetee']).select('*')
     const d = data?.[0]
     if (!d) return res.status(409).json({ error: 'Cette demande ne peut pas être publiée dans son état actuel' })
     await avisSiVisible(d, base)
