@@ -110,6 +110,15 @@ export function newSessionVersion(): string {
   return crypto.randomUUID()
 }
 
+/** Adresse publique de référence, pour les liens envoyés par e-mail : toujours le domaine
+ *  principal, même si la demande est arrivée par un domaine secondaire (import-ia.com…),
+ *  où la session administrateur n'est pas ouverte. */
+export const SITE_CANONIQUE = 'https://www.import-expert.ma'
+export function siteUrlEmail(req?: { headers: Record<string, any> }): string {
+  const u = siteUrl(req)
+  return /import-ia\.com|vercel\.app|^$/.test(u) ? SITE_CANONIQUE : u
+}
+
 export function siteUrl(req?: { headers: Record<string, any> }): string {
   if (process.env.NEXT_PUBLIC_SITE_URL) return process.env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, '')
   const host = req?.headers?.host

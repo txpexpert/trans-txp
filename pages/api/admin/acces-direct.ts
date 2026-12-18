@@ -29,7 +29,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' })
   res.setHeader('Cache-Control', 'no-store')
 
-  const versConnexion = () => res.redirect(302, '/backoffice?redirect=%2Fbackoffice%2Fdashboard')
+  // ?suite=/backoffice/… : page à ouvrir après l'accès (lien « Relire et publier » des e-mails).
+  const s = String(req.query.suite || '')
+  const suite = /^\/backoffice\/[\w\-/?=&%.]*$/.test(s) && !s.includes('//') ? s : '/backoffice/dashboard'
+  const versConnexion = () => res.redirect(302, '/backoffice?redirect=' + encodeURIComponent(suite))
 
   const payload = verifyUserToken(req.cookies[USER_COOKIE])
   if (!payload) return versConnexion()
@@ -50,5 +53,5 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   const token = createToken({ aid: acc.id, email: acc.email, niveau: acc.niveau, scope: 'backoffice', sv: acc.session_id })
   res.setHeader('Set-Cookie', sessionCookie(COOKIE_NAME, token))
-  return res.redirect(302, '/backoffice/dashboard')
+  return res.redirect(302, suite)
 }

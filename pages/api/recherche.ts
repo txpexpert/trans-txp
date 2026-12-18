@@ -7,7 +7,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { compteAbonne } from '../../lib/compteAbonne'
 import { supabaseAdmin } from '../../lib/supabaseAdmin'
-import { siteUrl } from '../../lib/adminAuth'
+import { siteUrl, siteUrlEmail } from '../../lib/adminAuth'
 import { reponseRapide, genererBrouillon, enArrierePlan, vueClient, visible } from '../../lib/rechercheExperte'
 import { pourClient } from '../../lib/sourcesPubliques'
 import { liensTextes } from '../../lib/textesOfficiels'
@@ -73,7 +73,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         return res.status(429).json({ error: 'Vous avez atteint le nombre de demandes de recherche pour 24 heures ; réessayez demain.' })
       const { data: d, error } = await db.from('recherches_expertes').insert({ user_id: c.id, question, statut: 'generation' }).select('id').single()
       if (error || !d) throw new Error(error?.message || 'enregistrement impossible')
-      const p = genererBrouillon(d.id, siteUrl(req))
+      const p = genererBrouillon(d.id, siteUrlEmail(req))
       if (!enArrierePlan(p)) await p
       return res.status(202).json({ mode, demande: d.id,
         message: 'Votre requête sera traitée par nos consultants. La réponse vous sera affichée dans le tableau de bord de votre session, rubrique « Mon espace » ; un message vous en avisera.' })
