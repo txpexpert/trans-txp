@@ -346,11 +346,7 @@ div[id^="pag-"][id$="-top"]{margin-bottom:10px}
     <svg class="module-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
   </div>
   <div id="body-norme" class="module-body">
-    <div class="alert a-warn">
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>
-      <span>Choisissez une norme dans la liste déroulante <strong>ou</strong> cliquez directement sur un badge norme ci-dessous. Les positions SH concernées s'affichent en bas.</span>
-    </div>
-    <div class="norme-picker-wrap">
+        <div class="norme-picker-wrap">
       <span class="norme-picker-label">Sélectionner une norme</span>
       <select class="norme-select" id="norme-select" onchange="onNormeSelect()">
         <option value="">— Choisir une norme —</option>
@@ -411,7 +407,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const sel = document.getElementById('norme-select');
   ALL_NORMES.forEach(n => {
     const opt = document.createElement('option');
-    opt.value = n; opt.textContent = n;
+    opt.value = n; opt.textContent = alNormsOf(n).length ? n + ' — ' + alShort(alNormsOf(n)[0].t) : n;
     sel.appendChild(opt);
   });
   renderNormeChips(ALL_NORMES);
@@ -521,13 +517,15 @@ function filterNormeChips() {
 function renderNormeChips(normes) {
   const el = document.getElementById('norme-chips');
   const active = state.norme.selectedNorme;
-  el.innerHTML = normes.slice(0, 150).map(n =>
+  const q = (document.getElementById('f-norme-search')?.value || '').trim();
+  if (!q) { el.innerHTML = ''; return; }
+  el.innerHTML = normes.slice(0, 30).map(n =>
     `<span class="norme-chip ${n === active ? 'active' : ''}" title="${alEsc(alChipTitle(n))}" onclick="selectNorme('${n.replace(/'/g,"\'")}')">
-      ${n}${alNormsOf(n).length ? `<small>${alEsc(alShort(alNormsOf(n)[0].t))}</small>` : ''}
+      ${n}
     </span>`
   ).join('');
-  if (normes.length > 150) {
-    el.innerHTML += `<span style="font-family:JetBrains Mono,monospace;font-size:9.5px;color:var(--muted);padding:4px 8px">+${normes.length - 150} autres — affinez la recherche</span>`;
+  if (normes.length > 30) {
+    el.innerHTML += `<span style="font-family:JetBrains Mono,monospace;font-size:9.5px;color:var(--muted);padding:4px 8px">+${normes.length - 30} — affinez la recherche</span>`;
   }
 }
 
@@ -579,13 +577,13 @@ function renderModule(type) {
   }
 
   html += `<div class="results-wrap"><table class="results-table"><thead><tr>
-    <th>Code SH</th><th>Désignation</th><th>Normes applicables</th>
+    <th>Code SH</th><th>Désignation</th><th>Autres normes applicables</th>
   </tr></thead><tbody>`;
   slice.forEach(r => {
     html += `<tr>
       <td>${r[0]}</td>
       <td class="desig-cell">${escHtml(r[1])}${ctrlBadge(r[0])}</td>
-      <td class="norme-cell">${formatNormes(r[4])}</td>
+      <td class="norme-cell">${formatNormes(r[4], selected)}</td>
     </tr>`;
   });
   html += '</tbody></table></div>';
@@ -758,9 +756,11 @@ function alStatut(n){
   return s.join(' · ');
 }
 // Colonne « Normes » : détail affiché directement sur la ligne
-function formatNormes(raw) {
+function formatNormes(raw, exclure) {
   if (!raw) return '<span style="color:var(--muted);font-size:11px">—</span>';
-  const seen = new Set();
+  const seen = new Set(exclure ? alNormsOf(exclure).map(n => n.r) : []);
+  if (exclure) raw = raw.split('|').map(c => c.trim()).filter(c => c !== exclure).join('|');
+  if (exclure && !raw) return '<span style="color:var(--muted);font-size:11px">—</span>';
   return '<div class="al-nd-list">' + raw.split('|').map(c => c.trim()).filter(Boolean).map(c => {
     const ns = alNormsOf(c).filter(n => !seen.has(n.r) && seen.add(n.r));
     if (!ns.length) return `<div class="al-nd"><span class="norme-pill">${alEsc(c)}</span></div>`;
