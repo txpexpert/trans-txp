@@ -35,6 +35,7 @@ export const ESPACES: Espace[] = [
       { label: 'Documents requis par code SH', path: '/modules/documents-sh', desc: 'Formalités et pièces exigées à l’importation', tier: 'operateur' },
       { label: 'Tarif & SH', path: '/modules/tarif-sh', desc: 'Selon les notes explicatives de Bruxelles et les avis de l’OMD : note de chaque position SH et décisions de classement internationales', tier: 'decouverte' },
       { label: 'Autorisations et licences', path: '/modules/autorisations-licences', desc: 'Contrôles techniques, licences et visas préalables', tier: 'operateur' },
+      { label: 'Produits contrôlés à l’importation', path: '/modules/produits-controles', desc: 'Listes du ministère : contrôle à l’origine ou à l’arrivée, normes applicables, seuils de dispense et codes SH', tier: 'operateur' },
       { label: 'Marchandises dangereuses', path: '/modules/substances-dangereuses', desc: 'Classification des substances et obligations associées', tier: 'expert' },
       { label: 'Marquage et signalisation', path: '/modules/marquage-warnings', desc: 'Étiquetage, pictogrammes et mentions obligatoires', tier: 'expert' },
       { label: 'Accords préférentiels', path: '/accords', desc: 'UE, Royaume-Uni, États-Unis, Türkiye et Chine : régime, règles d’origine, preuves et contingents', tier: 'operateur' },

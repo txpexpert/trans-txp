@@ -51,6 +51,7 @@ export const SITE_PAGES: SitePage[] = [
   { slug: 'risques', path: '/modules/risques', title: 'Contrôle des risques', description: 'Situations à risque, contrôles douaniers, actions correctives' },
   { slug: 'contentieux', path: '/risques', title: 'Comment éviter les risques et litiges ?', description: 'Commerce extérieur, contrôle des changes, contentieux douanier, licences et autorisations préalables : déclencheurs, actions à éviter, sanctions' },
   { slug: 'autorisations-licences', path: '/modules/autorisations-licences', title: 'Autorisations et licences', description: 'Licences d\'importation, autorisations préalables, contrôles techniques' },
+  { slug: 'produits-controles', path: '/modules/produits-controles', title: 'Produits contrôlés à l\'importation', description: 'Produits industriels contrôlés à l\'origine ou à l\'arrivée, normes obligatoires, seuils de dispense, codes SH' },
   { slug: 'marquage-warnings', path: '/modules/marquage-warnings', title: 'Marquage & signalisation', description: 'Étiquetage, marquage obligatoire des produits importés' },
   { slug: 'substances-dangereuses', path: '/modules/substances-dangereuses', title: 'Substances dangereuses', description: 'Marchandises dangereuses, classification, ONU, IMDG' },
   { slug: 'regime-change', path: '/modules/regime-change', title: 'Régime de change (IGOC 2026)', description: 'Office des changes, règlement des importations, domiciliation, devises' },
