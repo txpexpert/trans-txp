@@ -101,6 +101,7 @@ const MODULE_ACCESS: Record<Plan, string[]> = {
     'procedures-process',
     'simulateur-fiscal',
     'autorisations-licences',
+    'produits-controles', // Produits contrôlés à l'importation (listes MIC + normes) : même accès qu'Autorisations et licences
     'marquage-warnings',
     'substances-dangereuses',
     'transit-doc-generator',
